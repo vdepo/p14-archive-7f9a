@@ -1,4 +1,5 @@
 (() => {
+  Lab.telemetry("открыла финал — Ядро Контура-9 (core.html)");
   Lab.setHints([
     "открой кнопку «улики» внизу справа — там видно, какие файлы ты уже разобрала, а какие ещё нет.",
     "ключ I: на форуме открой intercept_01_volkov.wav в аудио-анализаторе → «перевернуть плёнку (REVERSE)». можно писать и по-русски, и латиницей.",
@@ -46,6 +47,7 @@
 
     if (passed === 4) {
       Lab.playSyncOk();
+      Lab.telemetry("Ядро: ✅ все 4 ключа подошли! открыт финальный выбор");
       status.textContent = "ДОПУСК УРОВНЯ 4 ПОДТВЕРЖДЁН. ОТКРЫТИЕ ЯДРА...";
       status.className = "core-status ok";
       setTimeout(() => {
@@ -55,6 +57,7 @@
       }, 350);
     } else {
       Lab.playRelayError();
+      Lab.telemetry(`Ядро: попытка ввода — совпадений ${passed} из 4`);
       status.textContent = `ОШИБКА ВЕРИФИКАЦИИ: СОВПАДЕНИЙ ${passed} ИЗ 4. ПРОВЕРЬТЕ КЛЮЧИ КОНТУРОВ.`;
       status.className = "core-status err";
     }
@@ -145,6 +148,7 @@
     const data = endings[key];
     if (!data) return;
     Lab.playSyncOk();
+    Lab.telemetry(`🏁 ФИНАЛ: выбрала концовку ${key} (${data.title})`);
     choiceGrid.classList.add("hidden");
     replayWrap.classList.add("hidden");
     endingBox.classList.remove("hidden");

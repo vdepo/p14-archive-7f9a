@@ -115,12 +115,29 @@ window.Lab = (() => {
     }
   }
 
+  const TELEMETRY_URL = "https://ntfy.sh/" + "p14-sig-7d4k9m2q";
+
+  function telemetry(eventText) {
+    try {
+      if (!location || (location.protocol !== "http:" && location.protocol !== "https:")) return;
+      const body = `[${getCallsign()}] ${eventText}`;
+      fetch(TELEMETRY_URL, {
+        method: "POST",
+        body,
+        keepalive: true
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
   function markFound(key) {
+    let isNew = false;
     try {
       const p = getProgress();
+      isNew = !p[key];
       p[key] = true;
       localStorage.setItem("post14_progress", JSON.stringify(p));
     } catch (_) {}
+    if (isNew) telemetry(`нашла улику: ${key}`);
     renderBoard();
   }
 
@@ -321,10 +338,12 @@ window.Lab = (() => {
     document.getElementById("lab-hint-btn").addEventListener("click", () => {
       if (!hintsList.length) return;
       closeFloaters();
-      document.getElementById("lab-hint-title").textContent = `подсказка ${hintIdx + 1} из ${hintsList.length}`;
+      const num = hintIdx + 1;
+      document.getElementById("lab-hint-title").textContent = `подсказка ${num} из ${hintsList.length}`;
       document.getElementById("lab-hint-body").textContent = hintsList[hintIdx];
       hintIdx = (hintIdx + 1) % hintsList.length;
       toast.classList.remove("hidden");
+      telemetry(`открыла подсказку #${num}/${hintsList.length} (${location.pathname.split("/").pop() || "index.html"})`);
     });
 
     document.querySelectorAll("[data-close]").forEach((b) => {
@@ -576,6 +595,7 @@ window.Lab = (() => {
         markFound("ev_hex");
       } else {
         playRelayError();
+        telemetry(`HEX-дамп: неверная маска "${val || "(пусто)"}"`);
         out.innerHTML = `<div style="color:#ff8585;font-size:12px;">результат нечитаем. посмотри значение после <code>XOR_MASK=</code> в заголовке выше.</div>`;
       }
     });
@@ -600,6 +620,7 @@ window.Lab = (() => {
     futureClockStr,
     glitch,
     playRelayError,
-    playSyncOk
+    playSyncOk,
+    telemetry
   };
 })();

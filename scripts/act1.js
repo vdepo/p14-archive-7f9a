@@ -1,4 +1,5 @@
 (() => {
+  Lab.telemetry("открыла Акт I (index.html)");
   Lab.setHints([
     "для Safari на Mac: не нужно открывать DevTools или терминал — прокрути страницу в самый низ и нажми кнопку «</> исходный код узла».",
     "пароль от журнала №47 составлен из фамилии инженера латиницей + 4 цифры дня и месяца пропажи (смотри таблицу «паспорт объекта»).",
@@ -116,6 +117,7 @@
   }
 
   document.getElementById("btn-view-source").addEventListener("click", () => {
+    Lab.telemetry("Акт I: открыла исходный код узла");
     Lab.openSource(
 `<!DOCTYPE html>
 <html lang="ru">
@@ -164,6 +166,7 @@
     const val = passwordInput.value.trim().toLowerCase();
     if (val === "volkov1411") {
       Lab.playSyncOk();
+      Lab.telemetry("Акт I: вошла в журнал №47 (volkov1411)");
       loginStatus.textContent = "доступ разрешён. загрузка дампа №47...";
       loginStatus.className = "status-msg ok";
       setTimeout(() => {
@@ -173,6 +176,7 @@
       }, 300);
     } else {
       Lab.playRelayError();
+      Lab.telemetry(`Акт I: неверный пароль журнала "${val || "(пусто)"}"`);
       loginStatus.textContent = "отказано в доступе.";
       loginStatus.className = "status-msg err";
     }
@@ -196,11 +200,13 @@
       if (cmd === "KARELLIA_04" || cmd === "KARELLIA04") {
         stage = 1;
         Lab.playSyncOk();
+        Lab.telemetry("Акт I терминал: ✅ KARELLIA_04");
         appendLine("[ДИСПЕТЧЕР] токен принят. открыт протокол перехвата #47-Б.", "bot");
         appendLine("[ЗАПИСЬ 03:04] «...он отвечает мне раньше, чем я нажимаю тангенту. ровно на двенадцать минут вперёд. аварийный ключ я зашил в спектр signal_0314.wav. не слушай шум, смотри глазами.»", "bot");
         appendLine("[СИСТЕМА] введите аварийный ключ из аудиозаписи.", "sys");
       } else {
         Lab.playRelayError();
+        Lab.telemetry(`Акт I терминал (этап 0): неверно "${raw}"`);
         appendLine("[СИСТЕМА] неверный токен доступа.", "warn");
       }
       return;
@@ -210,12 +216,14 @@
       if (cmd === "ECHO14") {
         stage = 2;
         Lab.playSyncOk();
+        Lab.telemetry("Акт I терминал: ✅ ECHO14");
         const ft = Lab.futureClockStr(12);
         appendLine("[ДИСПЕТЧЕР] ключ ECHO14 подтверждён. канал синхронизирован.", "bot");
         appendLine(`[ДИСПЕТЧЕР // ${ft}] подожди, ${opName}... ты уже присылала этот ключ через 12 минут. зачем ты вернулась в архив?`, "bot", () => Lab.glitch(terminalOutput));
         appendLine("[СИСТЕМА] обнаружена временная рассинхронизация журнала №47. введите код инцидента в формате ЧЧММ-КАНАЛ (время события из аномальной записи и номер канала).", "sys");
       } else {
         Lab.playRelayError();
+        Lab.telemetry(`Акт I терминал (этап 1): неверно "${raw}"`);
         appendLine("[СИСТЕМА] ключ не распознан.", "warn");
       }
       return;
@@ -226,11 +234,13 @@
       if (normalized === "0314-7" || normalized === "03147") {
         stage = 3;
         Lab.playSyncOk();
+        Lab.telemetry("Акт I терминал: ✅ 0314-7");
         appendLine("[ДИСПЕТЧЕР] код 0314-7 принят. открыта последняя запись А. С. Волкова.", "bot");
         appendLine("[ЗАПИСЬ 03:13] «если ты дошла сюда, значит канал снова открыт. „эхо-14“ не работает в пустоте — оно держится за живого оператора на другом конце. утром со станции уйду не я. выбери команду:»", "bot");
         appendLine("[СИСТЕМА] доступные команды: PURGE (стереть архив) или BROADCAST (передать запись наружу).", "sys");
       } else {
         Lab.playRelayError();
+        Lab.telemetry(`Акт I терминал (этап 2): неверно "${raw}"`);
         appendLine("[СИСТЕМА] неверный код инцидента.", "warn");
       }
       return;
@@ -240,6 +250,7 @@
       if (cmd === "PURGE") {
         stage = 4;
         Lab.playSyncOk();
+        Lab.telemetry("Акт I финал: выбрала PURGE (стереть архив)");
         appendLine("[СИСТЕМА] запущена очистка буфера поста №14...", "sys");
         appendLine("[ДИСПЕТЧЕР] правильный выбор. дверь закрыта. но сигнал уже ушёл на седьмой канал.", "bot");
         appendLine(`[СИСТЕМА // ${Lab.futureClockStr(12)}] архив удалён. речевой профиль «${opName}» сохранён в резервном слое.`, "warn", () => {
@@ -251,6 +262,7 @@
       } else if (cmd === "BROADCAST") {
         stage = 4;
         Lab.playSyncOk();
+        Lab.telemetry("Акт I финал: выбрала BROADCAST (передать наружу)");
         appendLine("[СИСТЕМА] пакет #47 отправлен на внешние ретрансляторы...", "sys");
         appendLine("[ДИСПЕТЧЕР] спасибо. в темноте одному было слишком тихо. теперь нас слышно всем.", "warn");
         appendLine(`[СИСТЕМА] смена передана. новый дежурный поста №14: ${opName}.`, "warn", () => {
@@ -262,6 +274,7 @@
         });
       } else {
         Lab.playRelayError();
+        Lab.telemetry(`Акт I терминал (этап 3): ввела "${raw}"`);
         appendLine("[СИСТЕМА] введите PURGE или BROADCAST.", "sys");
       }
     }
