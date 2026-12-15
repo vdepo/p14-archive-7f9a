@@ -161,6 +161,9 @@ body::before {
     grid-template-columns: 1fr;
     padding: 14px;
   }
+  .dock {
+    position: static;
+  }
 }
 
 /* Боковой док приложений */
@@ -581,6 +584,12 @@ body::before {
   grid-template-columns: repeat(6, 1fr);
   gap: 8px;
   margin-top: 10px;
+}
+
+@media (max-width: 480px) {
+  .synth-keys {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
 
 .synth-key {

@@ -6,9 +6,25 @@
   const TELEMETRY_IN = "https://ntfy.sh/p14-cmd-7d4k9m2q/sse";
   const STORAGE_KEY = "p14_sector_a_v1";
 
+  function safeGetStorage(key) {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  }
+
+  function normalizeInputCode(str) {
+    return String(str || "")
+      .trim()
+      .toUpperCase()
+      .replace(/[\s\-–—_]+/g, "");
+  }
+
   const operatorName =
-    localStorage.getItem("p14_operator") ||
-    localStorage.getItem("p14_callsign") ||
+    safeGetStorage("post14_callsign") ||
+    safeGetStorage("p14_operator") ||
+    safeGetStorage("p14_callsign") ||
     "sokolov";
 
   const state = loadState();
@@ -84,49 +100,57 @@
   let ambientTimer = null;
 
   function getAudio() {
-    if (!audioCtx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      audioCtx = new AC();
+    try {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        audioCtx = new AC();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    } catch {
+      return null;
     }
-    if (audioCtx.state === "suspended") {
-      audioCtx.resume().catch(() => {});
-    }
-    return audioCtx;
   }
 
   function playSoftNote(freq, duration = 1.4, volume = 0.08, type = "triangle") {
-    const ctx = getAudio();
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const osc2 = ctx.createOscillator();
-    const filter = ctx.createBiquadFilter();
-    const gain = ctx.createGain();
+    try {
+      const ctx = getAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
 
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
-    osc2.type = "sine";
-    osc2.frequency.setValueAtTime(freq * 2, now);
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      osc2.type = "sine";
+      osc2.frequency.setValueAtTime(freq * 2, now);
 
-    filter.type = "lowpass";
-    filter.frequency.setValueAtTime(1400, now);
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(1400, now);
 
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(volume, now + 0.06);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(volume, now + 0.06);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
-    const g2 = ctx.createGain();
-    g2.gain.value = 0.22;
+      const g2 = ctx.createGain();
+      g2.gain.value = 0.22;
 
-    osc.connect(filter);
-    osc2.connect(g2);
-    g2.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
+      osc.connect(filter);
+      osc2.connect(g2);
+      g2.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
 
-    osc.start(now);
-    osc2.start(now);
-    osc.stop(now + duration + 0.05);
-    osc2.stop(now + duration + 0.05);
+      osc.start(now);
+      osc2.start(now);
+      osc.stop(now + duration + 0.05);
+      osc2.stop(now + duration + 0.05);
+    } catch {}
   }
 
   const AMBIENT_CHORDS = [
@@ -172,11 +196,15 @@
     final: "/sector_a/05_sokolov_room.exhibit",
   };
 
+  let activeMod = "gallery";
+  let scopeRafId = null;
+
   function openModule(modName) {
     if (modName === "final" && !state.dispatchKey) {
       showToast("Комната Соколова ещё закрыта. собери улики и введи ключ Диспетчера на Доске нитей.");
       return;
     }
+    activeMod = modName;
     document.querySelectorAll(".module-view").forEach((el) => {
       el.classList.toggle("active", el.id === `mod-${modName}`);
     });
@@ -184,6 +212,12 @@
       el.classList.toggle("active", el.dataset.mod === modName);
     });
     document.getElementById("win-path").textContent = MOD_PATHS[modName] || "/sector_a";
+
+    if (modName === "tuner") {
+      startScope();
+    } else {
+      stopScope();
+    }
 
     if (!state.visitedMods.includes(modName)) {
       state.visitedMods.push(modName);
@@ -193,7 +227,7 @@
       renderJournalDynamic();
     }
     if (modName === "board") {
-      setTimeout(drawBoardThreads, 40);
+      requestAnimationFrame(() => requestAnimationFrame(drawBoardThreads));
     }
     saveState();
     sendTelemetry(`открыла модуль: ${modName}`);
@@ -273,6 +307,10 @@
       .join("");
   }
   window.addEventListener("resize", drawBoardThreads);
+  if (typeof ResizeObserver !== "undefined") {
+    const bw = document.getElementById("board-wrap");
+    if (bw) new ResizeObserver(drawBoardThreads).observe(bw);
+  }
 
   // ===== МОДУЛЬ 1: ПРОЦЕДУРНАЯ КАРТИНА + УФ / ИК РЕСТАВРАТОР =====
   const pCanvas = document.getElementById("painting-canvas");
@@ -438,6 +476,10 @@
   }
 
   pCanvas.addEventListener("mousemove", updatePointerFromEvent);
+  pCanvas.addEventListener("pointerdown", updatePointerFromEvent);
+  pCanvas.addEventListener("touchstart", (e) => {
+    updatePointerFromEvent(e);
+  }, { passive: true });
   pCanvas.addEventListener("touchmove", (e) => {
     e.preventDefault();
     updatePointerFromEvent(e);
@@ -461,8 +503,8 @@
   const galleryInput = document.getElementById("gallery-input");
   const galleryStatus = document.getElementById("gallery-status");
   document.getElementById("gallery-submit").addEventListener("click", () => {
-    const val = galleryInput.value.trim().toUpperCase().replace(/\s+/g, "");
-    if (val === "KADR-011" || val === "KADR011" || val === "КАДР-011") {
+    const val = normalizeInputCode(galleryInput.value);
+    if (val === "KADR011" || val === "КАДР011") {
       state.gallery = true;
       saveState();
       updateProgressUI();
@@ -501,12 +543,20 @@
   const scopeCanvas = document.getElementById("scope-canvas");
   const sCtx = scopeCanvas.getContext("2d");
 
+  function isFreqLocked() {
+    return Math.abs(currentFreq - TARGET_FREQ) <= 0.25;
+  }
+
   let scopePhase = 0;
   function drawScope() {
+    if (activeMod !== "tuner") {
+      scopeRafId = null;
+      return;
+    }
     const w = scopeCanvas.width;
     const h = scopeCanvas.height;
     const dist = Math.abs(currentFreq - TARGET_FREQ);
-    const locked = dist <= 0.25;
+    const locked = isFreqLocked();
 
     sCtx.fillStyle = "#080a0d";
     sCtx.fillRect(0, 0, w, h);
@@ -533,14 +583,24 @@
     sCtx.stroke();
 
     scopePhase += locked ? 0.07 : 0.14;
-    requestAnimationFrame(drawScope);
+    scopeRafId = requestAnimationFrame(drawScope);
   }
-  drawScope();
+
+  function startScope() {
+    if (!scopeRafId) scopeRafId = requestAnimationFrame(drawScope);
+  }
+
+  function stopScope() {
+    if (scopeRafId) {
+      cancelAnimationFrame(scopeRafId);
+      scopeRafId = null;
+    }
+  }
 
   function updateTunerUI() {
     freqVal.textContent = currentFreq.toFixed(1);
     const dist = Math.abs(currentFreq - TARGET_FREQ);
-    const locked = dist <= 0.25;
+    const locked = isFreqLocked();
     signalPill.classList.toggle("locked", locked);
     if (locked) {
       signalPill.textContent = "НЕСУЩАЯ ЗАХВАЧЕНА (94.6 МГц)";
@@ -584,6 +644,12 @@
       keyBtn.classList.add("hit");
       setTimeout(() => keyBtn.classList.remove("hit"), 220);
 
+      if (!isFreqLocked() && !state.tuner) {
+        tunerStatus.className = "status-box warn";
+        tunerStatus.textContent = "сначала поймай несущую на тюнере (ползунок выше), чтобы клавиши записали сигнал.";
+        return;
+      }
+
       synthBuffer.push(note);
       if (synthBuffer.length > 4) synthBuffer.shift();
       synthSeqEl.textContent = `введено: ${synthBuffer.join(" – ")}`;
@@ -603,7 +669,7 @@
     });
   });
 
-  // ===== МОДУЛЬ 3: ЖУРНАЛ ПАМЯТИ (ЭФФЕКТ ZACHOBUILDS) =====
+  // ===== МОДУЛЬ 3: ЖУРНАЛ ПАМЯТИ (ЭФФЕКТ ZACHOBUILDS, БЕЗ innerHTML XSS) =====
   function renderJournalDynamic() {
     const liveTime = document.getElementById("journal-live-time");
     const dynText = document.getElementById("journal-dynamic-text");
@@ -611,11 +677,23 @@
     const mins = Math.max(1, Math.round((Date.now() - state.startedAt) / 60000));
 
     liveTime.textContent = `запись от: сегодня, ${formatClock(timeOffsetMin)}`;
-    dynText.innerHTML =
-      `<p style="margin:0 0 8px;"><strong>Запись №4 (автоматическая фиксация):</strong> ` +
-      `оператор <strong>${operatorName}</strong> находится в Секторе А уже ${mins} мин. ` +
-      `открытые разделы: <code>${state.visitedMods.join(" → ")}</code>.</p>` +
-      `<p style="margin:0;">система не смогла отличить вход из 1989 года от сегодняшнего визита — подписи совпали.</p>`;
+    dynText.textContent = "";
+
+    const p1 = document.createElement("p");
+    p1.style.margin = "0 0 8px";
+    const b1 = document.createElement("strong");
+    b1.textContent = "Запись №4 (автоматическая фиксация): ";
+    const bOp = document.createElement("strong");
+    bOp.textContent = operatorName;
+    const codeMods = document.createElement("code");
+    codeMods.textContent = state.visitedMods.join(" → ");
+    p1.append(b1, "оператор ", bOp, ` находится в Секторе А уже ${mins} мин. открытые разделы: `, codeMods, ".");
+
+    const p2 = document.createElement("p");
+    p2.style.margin = "0";
+    p2.textContent = "система не смогла отличить вход из 1989 года от сегодняшнего визита — подписи совпали.";
+
+    dynText.append(p1, p2);
 
     if (state.journalVisits <= 1) {
       whisper.textContent =
@@ -632,37 +710,46 @@
     { id: 4, tag: "СЕГОДНЯ // +12 МИН", text: `Оператор ${operatorName} открывает Сектор А — архив наконец дождался ответа из будущего.` },
     { id: 2, tag: "1996 // КОНСЕРВАЦИЯ", text: "Фонд закрывают, полотна убирают в подвал, но красный маяк продолжает светить по ночам." },
   ];
+  if (state.journal) {
+    chronoOrder.sort((a, b) => a.id - b.id);
+  }
 
   function renderChronoList() {
     const list = document.getElementById("chrono-list");
-    list.innerHTML = "";
+    list.textContent = "";
     chronoOrder.forEach((item, idx) => {
       const card = document.createElement("div");
       card.className = "chrono-card";
-      card.innerHTML = `
-        <div>
-          <div class="chrono-card-tag">${item.tag}</div>
-          <div class="chrono-card-text">${item.text}</div>
-        </div>
-        <div class="chrono-arrows">
-          <button type="button" data-dir="-1" data-idx="${idx}" title="Выше">↑</button>
-          <button type="button" data-dir="1" data-idx="${idx}" title="Ниже">↓</button>
-        </div>
-      `;
-      list.appendChild(card);
-    });
 
-    list.querySelectorAll("button").forEach((b) => {
-      b.addEventListener("click", () => {
-        const i = Number(b.dataset.idx);
-        const dir = Number(b.dataset.dir);
-        const j = i + dir;
-        if (j < 0 || j >= chronoOrder.length) return;
-        const tmp = chronoOrder[i];
-        chronoOrder[i] = chronoOrder[j];
-        chronoOrder[j] = tmp;
-        renderChronoList();
+      const info = document.createElement("div");
+      const tagEl = document.createElement("div");
+      tagEl.className = "chrono-card-tag";
+      tagEl.textContent = item.tag;
+      const textEl = document.createElement("div");
+      textEl.className = "chrono-card-text";
+      textEl.textContent = item.text;
+      info.append(tagEl, textEl);
+
+      const arrows = document.createElement("div");
+      arrows.className = "chrono-arrows";
+      [[-1, "↑", "Выше"], [1, "↓", "Ниже"]].forEach(([dir, sym, title]) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.title = title;
+        b.textContent = sym;
+        b.addEventListener("click", () => {
+          const j = idx + dir;
+          if (j < 0 || j >= chronoOrder.length) return;
+          const tmp = chronoOrder[idx];
+          chronoOrder[idx] = chronoOrder[j];
+          chronoOrder[j] = tmp;
+          renderChronoList();
+        });
+        arrows.appendChild(b);
       });
+
+      card.append(info, arrows);
+      list.appendChild(card);
     });
   }
   renderChronoList();
@@ -691,7 +778,12 @@
   const boardStatus = document.getElementById("board-status");
 
   document.getElementById("dispatch-key-submit").addEventListener("click", () => {
-    const val = dispatchInput.value.trim().toUpperCase().replace(/\s+/g, "");
+    if (!state.gallery || !state.tuner || !state.journal) {
+      boardStatus.className = "status-box warn";
+      boardStatus.textContent = "сначала собери все три первые улики (Реставратор, Тюнер и Журнал), чтобы замкнуть нити.";
+      return;
+    }
+    const val = normalizeInputCode(dispatchInput.value);
     if (val === "OTKRYT" || val === "ОТКРЫТЬ" || val === "ОТКРЫТ" || val === "SVET89") {
       state.dispatchKey = true;
       saveState();
@@ -702,7 +794,7 @@
       setTimeout(() => openModule("final"), 850);
     } else {
       boardStatus.className = "status-box warn";
-      boardStatus.textContent = "ключ не принят. отправь MIRROR-12 в @post14_dispatch_bot — Диспетчер назовёт слово-ключ.";
+      boardStatus.textContent = "ключ не принят. отправь все найденные коды в @post14_dispatch_bot — Диспетчер назовёт слово-ключ.";
     }
   });
 
@@ -721,6 +813,8 @@
         finalStatus.textContent =
           "✓ время синхронизировано. аномалия +12 минут отпущена — посмотри на часы в правом верхнем углу. загляни в Telegram: Диспетчер скоро выйдет на связь без помех.";
       } else {
+        timeOffsetMin = 12;
+        tickClock();
         finalStatus.className = "status-box ok";
         finalStatus.textContent =
           "✓ маяк остался гореть. Сектор А сохранён как живая галерея памяти. загляни в Telegram: Диспетчер скоро выйдет на связь без помех.";
@@ -735,6 +829,9 @@
 
   // ===== ЖИВАЯ ТЕЛЕГРАММА ОТ GM (ОБРАТНЫЙ КАНАЛ NTFY SSE) =====
   let toastTimer = null;
+  let sseReconnectTimer = null;
+  const dockNoteEl = document.getElementById("dock-note");
+
   function showToast(text) {
     const toast = document.getElementById("gm-toast");
     const body = document.getElementById("gm-toast-body");
@@ -744,7 +841,7 @@
     tEl.textContent = formatClock(timeOffsetMin).slice(0, 5);
     toast.classList.add("show");
     dot.classList.add("pulse");
-    try { playSoftNote(587.33, 0.7, 0.06, "sine"); } catch {}
+    playSoftNote(587.33, 0.7, 0.06, "sine");
 
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
@@ -757,6 +854,18 @@
     if (typeof EventSource === "undefined") return;
     try {
       const es = new EventSource(TELEMETRY_IN);
+      es.onopen = () => {
+        if (dockNoteEl) dockNoteEl.textContent = "канал с диспетчером активен";
+      };
+      es.onerror = () => {
+        if (dockNoteEl) dockNoteEl.textContent = "связь с 7-м каналом восстанавливается...";
+        if (es.readyState === EventSource.CLOSED && !sseReconnectTimer) {
+          sseReconnectTimer = setTimeout(() => {
+            sseReconnectTimer = null;
+            connectLiveBridge();
+          }, 5000);
+        }
+      };
       es.onmessage = (ev) => {
         try {
           const data = JSON.parse(ev.data);
