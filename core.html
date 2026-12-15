@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>КОНТУР-9 :: АВАРИЙНОЕ ЯДРО ПОСТА №14</title>
+  <link rel="stylesheet" href="styles/core.css">
+  <link rel="stylesheet" href="styles/lab.css">
+</head>
+<body>
+  <main class="core-wrap">
+    <header class="core-head">
+      <div class="blink-tag">АВАРИЙНЫЙ КОНТУР // УЗЕЛ ЛЕБЕДЕВА (2009)</div>
+      <h1>ЯДРО РЕТРАНСЛЯТОРА «ЭХО-14»</h1>
+      <p class="sub">для снятия блокировки введите ключи всех трёх контуров и фамилию первичного субъекта (1989). (<a href="forum.html" style="color:#8fa0a8;">← вернуться на форум</a>)</p>
+    </header>
+
+    <section class="core-panel" id="unlock-panel">
+      <form id="core-form" class="core-form" autocomplete="off">
+        <label>
+          <span>КЛЮЧ КОНТУРА I</span>
+          <input type="text" id="k1" placeholder="слово-цифры..." required>
+        </label>
+        <label>
+          <span>КЛЮЧ КОНТУРА II</span>
+          <input type="text" id="k2" placeholder="слово-цифры..." required>
+        </label>
+        <label>
+          <span>КЛЮЧ КОНТУРА III</span>
+          <input type="text" id="k3" placeholder="слово-цифра..." required>
+        </label>
+        <label>
+          <span>СУБЪЕКТ 1989 (ФАМИЛИЯ)</span>
+          <input type="text" id="subj" placeholder="фамилия..." required>
+        </label>
+        <button type="submit">ПРОВЕРИТЬ ЦЕЛОСТНОСТЬ КОНТУРОВ</button>
+      </form>
+      <p id="core-status" class="core-status"></p>
+    </section>
+
+    <section class="core-panel hidden" id="final-panel">
+      <div class="ok-banner">ВСЕ КОНТУРЫ СИНХРОНИЗИРОВАНЫ // ЦИКЛ 1989–2026 ПОДТВЕРЖДЁН</div>
+      <div id="final-log" class="final-log">
+        <p>[ЯДРО] обнаружены 4 завершённые смены: Соколов (1989), Громов (1999), Лебедев (2009), Волков (2019).</p>
+        <p id="final-op-line">[ЯДРО] активная сессия: ОПЕРАТОР #2 (2026). до фиксации нового цикла осталось 12 минут.</p>
+        <p id="final-voice-line">[ГОЛОС В ЭФИРЕ] «ты собрала все куски. теперь реши, что останется на седьмом канале, когда часы дойдут до 03:14.»</p>
+      </div>
+
+      <div class="choice-grid" id="choice-grid">
+        <button type="button" class="choice-btn" data-end="SEVER">
+          <strong>SEVER</strong>
+          <span>разорвать петлю 1989 года и стереть все 4 речевых слепка</span>
+        </button>
+        <button type="button" class="choice-btn" data-end="MERGE">
+          <strong>MERGE</strong>
+          <span>принять смену и синхронизировать свой голос с «Эхо-14»</span>
+        </button>
+        <button type="button" class="choice-btn danger" data-end="COLLAPSE">
+          <strong>COLLAPSE</strong>
+          <span>перегрузить генератор и обрушить нижний ярус «Блок-В»</span>
+        </button>
+      </div>
+
+      <div id="ending-box" class="ending-box hidden"></div>
+      <div id="replay-wrap" class="hidden" style="margin-top:14px;">
+        <button type="button" class="lab-btn" id="btn-replay-choice">← вернуться к выбору и посмотреть другую концовку</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="scripts/lab.js"></script>
+  <script src="scripts/core.js"></script>
+</body>
+</html>

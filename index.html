@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>СЗ-Метеоархив :: Пост №14 (Акт I)</title>
+  <link rel="stylesheet" href="styles/act1.css">
+  <link rel="stylesheet" href="styles/lab.css">
+</head>
+<body>
+  <!--
+    [SERVICE NOTE // 14.11.2019 03:09]
+    если архив снова открылся снаружи — не звони диспетчеру.
+    пароль от закрытого журнала №47: фамилия дежурного (латиницей, строчными) + день и месяц пропажи (ДДММ).
+    не слушай голос на записи. смотри на частоты.
+  -->
+
+  <header class="top-bar">
+    <div class="top-bar-inner">
+      <div class="brand">
+        <span class="badge">АРХИВ // АКТ I</span>
+        <h1>СЗ-МЕТЕОАРХИВ :: ПОСТ №14 (КАРЕЛЬСКИЙ УЧАСТОК)</h1>
+      </div>
+      <div class="meta-line">
+        <span>статус объекта: <strong>консервация с 14.11.2019</strong></span>
+        <span>последняя синхронизация: <strong id="sync-time">03:14:00</strong></span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="panel">
+      <h2>паспорт объекта</h2>
+      <table class="data-table">
+        <tbody>
+          <tr>
+            <th>код станции</th>
+            <td>П-14 / «ретранслятор-14»</td>
+          </tr>
+          <tr>
+            <th>дежурный инженер (последняя смена)</th>
+            <td id="duty-officer" data-alt="1989 :: И. П. Соколов [АРХИВ СТЁРТ]">А. С. Волков</td>
+          </tr>
+          <tr>
+            <th>статус расследования</th>
+            <td>инцидент от 14.11.2019 закрыт (пропажа без вести, неблагоприятные метеоусловия)</td>
+          </tr>
+          <tr>
+            <th>примечание</th>
+            <td>резервный дамп веб-интерфейса. часть каталогов повреждена или перенесена в закрытый контур.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <h2>открытая сводка погоды (13–14.11.2019)</h2>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>время</th>
+            <th>температура</th>
+            <th>ветер</th>
+            <th>давление</th>
+            <th>примечание</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>13.11 22:00</td>
+            <td>-3.4 °C</td>
+            <td>СЗ 4 м/с</td>
+            <td>748 мм</td>
+            <td>плотный туман, видимость 120 м</td>
+          </tr>
+          <tr>
+            <td>14.11 00:00</td>
+            <td>-4.1 °C</td>
+            <td>СЗ 2 м/с</td>
+            <td>746 мм</td>
+            <td>помехи на УКВ-диапазоне</td>
+          </tr>
+          <tr>
+            <td>14.11 02:00</td>
+            <td>-4.8 °C</td>
+            <td>штиль</td>
+            <td>745 мм</td>
+            <td>связь с центральной базой нестабильна</td>
+          </tr>
+          <tr class="row-alert">
+            <td>14.11 03:14</td>
+            <td>—</td>
+            <td>—</td>
+            <td>—</td>
+            <td>потеря питания / аварийный сброс дампа</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="panel" id="auth-panel">
+      <h2>доступ к закрытому журналу №47</h2>
+      <p class="muted">доступ ограничен служебным персоналом. укажите позывной сессии (по желанию) и код допуска.</p>
+      <form id="login-form" class="inline-form" autocomplete="off" style="flex-wrap:wrap;">
+        <input type="text" id="operator-callsign" placeholder="твой позывной / имя (необязательно)" aria-label="позывной">
+        <input type="text" id="archive-password" placeholder="код доступа..." aria-label="код доступа">
+        <button type="submit">открыть журнал</button>
+      </form>
+      <p id="login-status" class="status-msg"></p>
+    </section>
+
+    <section class="panel hidden" id="journal-panel">
+      <div class="panel-header-row">
+        <h2>закрытый журнал смен №47 (14.11.2019)</h2>
+        <span class="tag-ok">ДОПУСК ПОДТВЕРЖДЁН</span>
+      </div>
+
+      <div class="log-entries">
+        <article class="log-item">
+          <div class="log-meta">00:55 // личная пометка // А. С. Волков</div>
+          <p>я попросился на Пост-14 сам. все говорили, что Лебедев в 2009-м просто сошёл с ума от одиночества, но в его вещах я нашёл схему нижнего яруса. здесь действительно что-то записывает эфир поверх живых голосов.</p>
+        </article>
+        <article class="log-item">
+          <div class="log-meta">01:40 // канал 3 // А. С. Волков</div>
+          <p>штатный прогон оборудования. шум в пределах нормы, ретранслятор «эхо-14» в режиме пассивного прослушивания.</p>
+        </article>
+        <article class="log-item">
+          <div class="log-meta">02:35 // канал 5 // А. С. Волков</div>
+          <p>слабая несущая со стороны озера. перепроверил антенну — обледенения нет. продолжаю запись фона.</p>
+        </article>
+        <article class="log-item">
+          <div class="log-meta">03:02 // канал 7 // А. С. Волков</div>
+          <p>зафиксировал обрыв питания генератора, который случится в 03:14. я ещё не трогал рубильник. лента пишется сама, на входе микрофона пусто.</p>
+        </article>
+        <article class="log-item">
+          <div class="log-meta">03:14 // канал 7 // [НЕ ПОДПИСАНО]</div>
+          <p>генератор отключён. внешний контур закрыт. на 7-м канале идёт мой голос, он отвечает раньше, чем я договорил фразу. ухожу в аппаратную.</p>
+        </article>
+      </div>
+
+      <h3>вложения дампа</h3>
+      <div class="evidence-grid">
+        <div class="evidence-card">
+          <div class="evidence-title">фотография аппаратной (03:02)</div>
+          <img src="files/evidence_post14.png" alt="Аппаратная поста №14" class="evidence-img">
+          <div class="evidence-actions">
+            <button type="button" class="btn-action" id="btn-inspect-post14">исследовать фото (лаборатория)</button>
+          </div>
+        </div>
+
+        <div class="evidence-card">
+          <div class="evidence-title">фрагмент эфира (signal_0314.wav)</div>
+          <p class="muted small">запись снята с выходного буфера за 9 секунд до сброса питания.</p>
+          <audio controls src="audio/signal_0314.wav" class="audio-player"></audio>
+          <div class="evidence-actions">
+            <button type="button" class="btn-action" id="btn-analyze-0314">анализ аудио (спектрограф)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="terminal-box">
+        <div class="terminal-head">
+          <span>терминал связи // диспетчер поста №14</span>
+          <span class="dot-live">ONLINE</span>
+        </div>
+        <div id="terminal-output" class="terminal-output">
+          <div class="t-line sys">[СИСТЕМА] резервный шлюз активен. ожидается токен доступа из вложений.</div>
+        </div>
+        <form id="terminal-form" class="terminal-form" autocomplete="off">
+          <span class="prompt">&gt;</span>
+          <input type="text" id="terminal-input" placeholder="введите токен или команду..." aria-label="команда терминала">
+          <button type="submit">отправить</button>
+        </form>
+      </div>
+
+      <div id="act2-bridge" class="bridge-box hidden">
+        <div class="bridge-tag">НОВЫЙ ПЕРЕХВАТ // 7-Й КАНАЛ</div>
+        <p>после вашего решения на закрытом форуме радиолюбителей «Радиосканер-СЗ» всплыла свежая ветка с голосовыми перехватами с Поста №14.</p>
+        <div class="bridge-actions">
+          <a href="forum.html" class="bridge-btn">→ перейти к Акту II: «Контур-9»</a>
+          <a href="https://t.me/post14_dispatch_bot" target="_blank" rel="noopener noreferrer" class="bridge-btn bridge-btn-tg">↗ шлюз диспетчера в Telegram (7-й канал)</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>СЗ-Метеоархив // резервный узел #14</span>
+    <button type="button" class="footer-code-btn" id="btn-view-source">&lt;/&gt; исходный код узла</button>
+  </footer>
+
+  <script src="scripts/lab.js"></script>
+  <script src="scripts/act1.js"></script>
+</body>
+</html>

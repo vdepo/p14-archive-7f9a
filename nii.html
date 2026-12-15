@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>НИИ Радиофизики «Сфера-9» :: Реестр объектов</title>
+  <link rel="stylesheet" href="styles/nii.css">
+  <link rel="stylesheet" href="styles/lab.css">
+</head>
+<body>
+  <header class="nii-head">
+    <div class="wrap">
+      <div class="org">МИНПРОМНАУКИ // НИИ РАДИОФИЗИКИ «СФЕРА-9»</div>
+      <h1>внутренний реестр удалённых радиопостов (интранет-копия)</h1>
+      <nav class="nav-links">
+        <a href="forum.html">← вернуться на архив форума</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="card">
+      <h2>активные и законсервированные объекты</h2>
+      <table class="reg-table">
+        <thead>
+          <tr>
+            <th>индекс</th>
+            <th>регион</th>
+            <th>статус</th>
+            <th>примечание</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>ПОСТ-11</td>
+            <td>Архангельская обл.</td>
+            <td>демонтирован (2004)</td>
+            <td>оборудование вывезено в полном объёме</td>
+          </tr>
+          <tr>
+            <td>ПОСТ-12</td>
+            <td>Мурманская обл.</td>
+            <td>действует</td>
+            <td>штатная телеметрия, нарушений нет</td>
+          </tr>
+          <tr class="row-highlight">
+            <td>ПОСТ-14</td>
+            <td>Республика Карелия</td>
+            <td>консервация (2019)</td>
+            <td>привязан к закрытому делу №409 (ретранслятор «Эхо-14»)</td>
+          </tr>
+          <tr>
+            <td>ПОСТ-19</td>
+            <td>Коми</td>
+            <td>архив</td>
+            <td>резервная вышка, не вводилась в строй</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card radar-card">
+      <h2>сектор телеметрии :: карельский участок</h2>
+      <div class="radar-layout">
+        <div class="radar-scope-wrap">
+          <svg class="radar-svg" viewBox="0 0 220 220" role="img" aria-label="Радар карельского сектора, Пост №14 (61.4820 N, 34.1930 E)">
+            <defs>
+              <radialGradient id="radar-bg" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#11241c" />
+                <stop offset="100%" stop-color="#07110d" />
+              </radialGradient>
+            </defs>
+            <circle cx="110" cy="110" r="102" fill="url(#radar-bg)" stroke="#2c5c47" stroke-width="1.5" />
+            <circle cx="110" cy="110" r="72" fill="none" stroke="#1e4434" stroke-width="1" stroke-dasharray="3 3" />
+            <circle cx="110" cy="110" r="42" fill="none" stroke="#1e4434" stroke-width="1" />
+            <line x1="8" y1="110" x2="212" y2="110" stroke="#1a3b2d" stroke-width="1" />
+            <line x1="110" y1="8" x2="110" y2="212" stroke="#1a3b2d" stroke-width="1" />
+            <line x1="110" y1="110" x2="190" y2="54" stroke="#39c97b" stroke-width="1.2" opacity="0.45" class="radar-sweep" />
+            <text x="110" y="21" text-anchor="middle" class="radar-dir">N</text>
+            <text x="110" y="207" text-anchor="middle" class="radar-dir">S</text>
+            <text x="18" y="114" text-anchor="middle" class="radar-dir">W</text>
+            <text x="202" y="114" text-anchor="middle" class="radar-dir">E</text>
+
+            <g id="radar-post14" class="radar-target" tabindex="0" role="button" aria-label="Пост №14: открыть служебную заметку">
+              <circle cx="146" cy="78" r="14" class="radar-pulse-ring" />
+              <circle cx="146" cy="78" r="5" class="radar-dot" />
+              <text x="155" y="74" class="radar-tag">П-14</text>
+            </g>
+          </svg>
+        </div>
+
+        <div class="radar-info">
+          <div class="radar-coords">КООРДИНАТЫ: <strong>61.4820 N, 34.1930 E</strong></div>
+          <p class="note">сектор Карелии: на вышке Поста №14 зафиксирована остаточная несущая 7-го канала. нажмите на мигающую метку <strong>П-14</strong> на радаре, чтобы проверить буфер телеметрии.</p>
+          <div id="lebedev-note" class="lebedev-note hidden">
+            <div class="lebedev-head">[СЛУЖЕБНАЯ ЗАМЕТКА // Д. А. ЛЕБЕДЕВ, 14.11.2009]</div>
+            <p>«если маяк на <code>61.4820 N, 34.1930 E</code> снова мигает — цикл пошёл по новой. официальный реестр бесполезен, ключи контуров спрятаны в файлах перехвата. я прошил прямой аварийный выход мимо диспетчера: ищи узел <code>core.html</code> в скрытом протоколе нижнего яруса.»</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="case-lock">
+      <h2>закрытый архив :: дело №409</h2>
+      <p class="note">материалы дела №409 зашифрованы кодовым словом радиоперехвата (северо-западный контур).</p>
+      <form id="case-form" class="key-form" autocomplete="off">
+        <input type="text" id="case-key" placeholder="кодовое слово..." aria-label="кодовое слово дела 409">
+        <button type="submit">запросить доступ</button>
+      </form>
+      <p id="case-status" class="msg"></p>
+    </section>
+
+    <section class="card hidden" id="case-content">
+      <h2>дело №409 :: материалы по инциденту «Пост-14»</h2>
+      <div class="dossier-grid">
+        <div>
+          <h3>выписка из заключения комиссии</h3>
+          <p>после исчезновения дежурного инженера А. С. Волкова (14.11.2019) в подземном ярусе «Блок-В» была обнаружена активная запись с диктофона у гермодвери. комиссия признала запись «акустической галлюцинацией» и постановила засекретить нижний ярус.</p>
+          <p>для аварийного отключения ретранслятора «Эхо-14» требуется вход в <strong>аварийное ядро Контура-9</strong> (узел, оставленный Лебедевым в 2009 году — путь указан в секретном протоколе внутри фото нижнего яруса) и ввод трёх ключей контуров + фамилии первичного субъекта 1989 года.</p>
+        </div>
+        <div class="audio-card">
+          <h3>аудиодокумент №409-3 (нижний ярус)</h3>
+          <p class="note">снято с диктофона у гермодвери «Блока-В», 14.11.2019 ~03:11.</p>
+          <audio controls src="audio/intercept_03_bunker.wav"></audio>
+        </div>
+      </div>
+
+      <h3 style="margin-top:20px;">досье цикла замещений (1989–2019)</h3>
+      <table class="reg-table">
+        <thead>
+          <tr>
+            <th>год</th>
+            <th>сотрудник</th>
+            <th>роль</th>
+            <th>обстоятельства</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>1989</td>
+            <td><strong>И. П. Соколов</strong></td>
+            <td>инженер-акустик</td>
+            <td>автор алгоритма «Эхо-14». пропал 14.11.1989; личное дело изъято.</td>
+          </tr>
+          <tr>
+            <td>1999</td>
+            <td>М. В. Громов</td>
+            <td>радист</td>
+            <td>пытался сжечь аппаратную, утверждая, что «эфир отвечает до вопроса».</td>
+          </tr>
+          <tr>
+            <td>2009</td>
+            <td>Д. А. Лебедев</td>
+            <td>программист</td>
+            <td>успел прошить скрытый узел сброса (<code>core.html</code>) перед исчезновением.</td>
+          </tr>
+          <tr>
+            <td>2019</td>
+            <td>А. С. Волков</td>
+            <td>дежурный инженер</td>
+            <td>приехал проверить записи Лебедева; оставил дамп №47 и ключи контуров.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card radar-card">
+      <h2>сектор телеметрии :: карельский участок</h2>
+      <div class="radar-layout">
+        <div class="radar-scope-wrap">
+          <svg class="radar-svg" viewBox="0 0 220 220" role="img" aria-label="Радар карельского сектора, Пост №14 (61.4820 N, 34.1930 E)">
+            <defs>
+              <radialGradient id="radar-bg" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#11241c" />
+                <stop offset="100%" stop-color="#07110d" />
+              </radialGradient>
+            </defs>
+            <circle cx="110" cy="110" r="102" fill="url(#radar-bg)" stroke="#2c5c47" stroke-width="1.5" />
+            <circle cx="110" cy="110" r="72" fill="none" stroke="#1e4434" stroke-width="1" stroke-dasharray="3 3" />
+            <circle cx="110" cy="110" r="42" fill="none" stroke="#1e4434" stroke-width="1" />
+            <line x1="8" y1="110" x2="212" y2="110" stroke="#1a3b2d" stroke-width="1" />
+            <line x1="110" y1="8" x2="110" y2="212" stroke="#1a3b2d" stroke-width="1" />
+            <line x1="110" y1="110" x2="190" y2="54" stroke="#39c97b" stroke-width="1.2" opacity="0.45" class="radar-sweep" />
+            <text x="110" y="21" text-anchor="middle" class="radar-dir">N</text>
+            <text x="110" y="207" text-anchor="middle" class="radar-dir">S</text>
+            <text x="18" y="114" text-anchor="middle" class="radar-dir">W</text>
+            <text x="202" y="114" text-anchor="middle" class="radar-dir">E</text>
+
+            <g id="radar-post14" class="radar-target" tabindex="0" role="button" aria-label="Пост №14: открыть служебную заметку">
+              <circle cx="146" cy="78" r="14" class="radar-pulse-ring" />
+              <circle cx="146" cy="78" r="5" class="radar-dot" />
+              <text x="155" y="74" class="radar-tag">П-14</text>
+            </g>
+          </svg>
+        </div>
+
+        <div class="radar-info">
+          <div class="radar-coords">КООРДИНАТЫ: <strong>61.4820 N, 34.1930 E</strong></div>
+          <p class="note">сектор Карелии: на вышке Поста №14 зафиксирована остаточная несущая 7-го канала. нажмите на мигающую метку <strong>П-14</strong> на радаре, чтобы проверить буфер телеметрии.</p>
+          <div id="lebedev-note" class="lebedev-note hidden">
+            <div class="lebedev-head">[СЛУЖЕБНАЯ ЗАМЕТКА // Д. А. ЛЕБЕДЕВ, 14.11.2009]</div>
+            <p>«если маяк на <code>61.4820 N, 34.1930 E</code> снова мигает — цикл пошёл по новой. официальный реестр бесполезен, ключи контуров спрятаны в файлах перехвата. я прошил прямой аварийный выход мимо диспетчера: ищи узел <code>core.html</code> в скрытом протоколе нижнего яруса.»</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="scripts/lab.js"></script>
+  <script src="scripts/nii.js"></script>
+</body>
+</html>
