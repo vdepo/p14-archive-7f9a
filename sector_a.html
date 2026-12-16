@@ -35,7 +35,7 @@
     <aside class="dock">
       <div class="dock-header">
         <div class="dock-operator" id="dock-operator">оператор: sokolov</div>
-        <div class="dock-note" id="dock-note">канал с диспетчером активен</div>
+        <div class="dock-note" id="dock-note" role="status">канал: автономный режим</div>
       </div>
 
       <nav class="dock-list" aria-label="Модули рабочей станции">
@@ -50,7 +50,7 @@
         <button class="dock-item" data-mod="tuner" type="button">
           <div class="dock-item-left">
             <span class="dock-item-title">02. Тюнер частот</span>
-            <span class="dock-item-sub">94.6 МГц + твой ритм</span>
+            <span class="dock-item-sub">несущая + твоя фраза</span>
           </div>
           <span class="dock-badge" id="badge-tuner">ждёт</span>
         </button>
@@ -66,7 +66,7 @@
         <button class="dock-item" data-mod="reels" type="button">
           <div class="dock-item-left">
             <span class="dock-item-title">04. Две катушки</span>
-            <span class="dock-item-sub">дубль 02 / +12:00</span>
+            <span class="dock-item-sub">две звуковые дорожки</span>
           </div>
           <span class="dock-badge" id="badge-reels">ждёт</span>
         </button>
@@ -82,7 +82,7 @@
         <button class="dock-item" data-mod="mirror" type="button">
           <div class="dock-item-left">
             <span class="dock-item-title">06. Чужой стол</span>
-            <span class="dock-item-sub">сессия Дубля 02</span>
+            <span class="dock-item-sub">перехваченная сессия</span>
           </div>
           <span class="dock-badge" id="badge-mirror">ждёт</span>
         </button>
@@ -105,12 +105,13 @@
       </nav>
 
       <div class="dock-footer">
-        <span>связь: @post14_dispatch_bot</span>
+        <a href="https://t.me/post14_dispatch_bot">связь: @post14_dispatch_bot</a>
         <a href="core.html">← вернуться в ядро (Часть I)</a>
       </div>
     </aside>
 
-    <section class="workspace">
+    <section class="workspace" id="workspace">
+      <p class="storage-notice" id="storage-notice" role="status" hidden></p>
       <div class="win-chrome">
         <div class="win-dots"><span></span><span></span><span></span></div>
         <div class="win-path" id="win-path">/sector_a/01_restorer.app</div>
@@ -180,7 +181,7 @@
           <p>
             настрой приёмник на частоту, найденную под слоем краски. когда волна выровняется,
             откроется оборванный нотный лист Соколова — прочитай фразу с листа или подбери на слух на пианино ниже
-            (можно играть мышкой, пальцем или с клавиатуры: A–K и W/E/T/Y/U).
+            (можно играть мышкой, пальцем или по клавишам, указанным на пианино).
           </p>
         </div>
 
@@ -197,7 +198,7 @@
           <div class="code-row" style="margin-top: 12px;">
             <button class="btn btn-teal" id="play-melody-btn" type="button" disabled>▶ прослушать плёнку (6 нот)</button>
             <button class="btn" id="piano-hint-btn" type="button" disabled>подсказка нотами</button>
-            <button class="btn active-tool" id="piano-sustain-btn" type="button">педаль: вкл</button>
+            <button class="btn active-tool" id="piano-sustain-btn" type="button" aria-pressed="true">педаль: вкл</button>
             <span class="pill" id="melody-notes-hint">нотный лист: ждёт частоту</span>
           </div>
 
@@ -289,7 +290,7 @@
           <div class="photo-back-card" id="neg-back-card">
             <div class="paper-meta">
               <span>оборот фотокарточки • архив №1989-Б</span>
-              <span>штамп проявлен</span>
+              <span>КАДР 14-05 // СЕРИЯ 13-08</span>
             </div>
             <p class="photo-back-quote">«Второй оператор вышел на связь»</p>
             <p class="photo-back-sub">код проявки: <strong>DUBL-02</strong> — отправь его в Telegram-бот Диспетчеру.</p>
@@ -341,7 +342,7 @@
             <p class="photo-back-quote">«Дубль 02 / +12:00»</p>
             <p class="photo-back-sub">
               архив не просто хранит прошлое — он заранее готовит копию следующего разговора на 12 минут вперёд.
-              код ленты: <strong>TAPE-12</strong>.
+              код ленты: <strong>TAPE-12</strong>. Передай его боту и открой «05. Журнал памяти».
             </p>
           </div>
         </div>
@@ -388,11 +389,10 @@
       <!-- МОДУЛЬ 6: ЧУЖОЙ РАБОЧИЙ СТОЛ (scripts/mirror.js) -->
       <div class="module-view" id="mod-mirror">
         <div class="mod-head">
-          <div class="mod-kicker">модуль #06 • перехват сессии «Дубль 02»</div>
+          <div class="mod-kicker">модуль #06 • перехват второй сессии</div>
           <h2>Чужой рабочий стол: найди расхождение</h2>
           <p>
-            архив принял тебя за нового оператора и уже собрал твою копию. она повторяет твои действия почти идеально —
-            именно в этом её ошибка. выбери карточку, где копия выдала себя.
+            послушай две записи под нейтральными метками. какая из них принадлежит архиву? если звука нет, сравни их расшифровки.
           </p>
         </div>
 
@@ -412,8 +412,8 @@
           </p>
         </div>
 
-        <div class="status-box" id="mirror-status">
-          сравни три параметра своей сессии и сессии «Дубля 02». кликни по строке, где копия стала неестественно точной.
+        <div class="status-box" id="mirror-status" role="status">
+          сравни обе фразы и угадай, какая из них принадлежит архиву.
         </div>
       </div>
 
@@ -433,19 +433,19 @@
           <div class="board-grid">
             <div class="clue-card" id="clue-1">
               <div class="clue-title"><span class="clue-pin"></span>I. Скрытый слой полотна</div>
-              <div class="clue-body">под верхним слоем краски спрятан штамп аномалии и частота 94.6 МГц.</div>
+              <div class="clue-body">штамп аномалии и настройка несущей.</div>
               <div class="clue-code" id="clue-1-code">статус: не найдено</div>
             </div>
 
             <div class="clue-card" id="clue-2">
               <div class="clue-title"><span class="clue-pin"></span>II. Гармоника эфира</div>
-              <div class="clue-body">четыре ноты на нужной частоте и личный ритм оператора.</div>
+              <div class="clue-body">нотный обрывок и твоя собственная фраза.</div>
               <div class="clue-code" id="clue-2-code">статус: не найдено</div>
             </div>
 
             <div class="clue-card" id="clue-3">
               <div class="clue-title"><span class="clue-pin"></span>III. Вторая сторона плёнки</div>
-              <div class="clue-body">негатив 1989 года с твоими окнами и катушка «Дубль 02 / +12:00».</div>
+              <div class="clue-body">оборот снимка и подпись на второй катушке.</div>
               <div class="clue-code" id="clue-3-code">статус: не найдено</div>
             </div>
 
@@ -457,7 +457,7 @@
 
             <div class="clue-card" id="clue-5">
               <div class="clue-title"><span class="clue-pin"></span>V. Расхождение копии</div>
-              <div class="clue-body">копия не ошибается и не импровизирует — записка Соколова.</div>
+              <div class="clue-body">сопоставление записей и закрытая записка Соколова.</div>
               <div class="clue-code" id="clue-5-code">статус: не найдено</div>
             </div>
 
@@ -507,19 +507,19 @@
         </div>
 
         <div class="ending-choices ending-choices-3">
-          <button class="ending-btn" data-ending="KEEP" type="button">
+          <button class="ending-btn" data-ending="KEEP" type="button" aria-pressed="false">
             <h3>I. Оставить маяк гореть</h3>
             <p>сохранить Сектор А как живую галерею памяти. сигнал останется в эфире мягким аккордом.</p>
           </button>
 
-          <button class="ending-btn" data-ending="SYNC" type="button">
+          <button class="ending-btn" data-ending="SYNC" type="button" aria-pressed="false">
             <h3>II. Синхронизировать время</h3>
             <p>отпустить аномалию +12 минут и вернуть часы Поста №14 в настоящее. архив закроется спокойно.</p>
           </button>
 
-          <button class="ending-btn ending-btn-live" data-ending="LIVE" type="button">
+          <button class="ending-btn ending-btn-live" data-ending="LIVE" type="button" aria-pressed="false">
             <h3>III. Прямой эфир</h3>
-            <p>остановить запись копии, но оставить канал открытым. задай Диспетчеру в Telegram любой неожиданный вопрос.</p>
+            <p>остановить запись копии, но оставить канал открытым. задай Роме в личке Telegram любой неожиданный вопрос.</p>
           </button>
         </div>
 
@@ -529,18 +529,21 @@
           <p class="live-banner-sub">
             часы Поста №14 больше не спешат на 12 минут. на маяке горят твои три окна.
           </p>
-          <div class="code-row" style="margin-top:12px;">
-            <a class="btn btn-teal" href="receiver.html">перейти к Части III: «Абонент №2» →</a>
-          </div>
         </div>
 
-        <div class="status-box" id="final-status" style="margin-top:16px;">
-          выбери концовку выше — Диспетчер получит твой выбор и сможет выйти в прямой эфир без радиоэффектов.
+        <div class="code-row" id="part3-link" hidden>
+          <a class="btn btn-teal" href="receiver.html">перейти к Части III: «Абонент №2» →</a>
         </div>
 
-        <div class="code-row" id="final-solo-wrap" style="display:none; margin-top:10px;">
-          <button class="btn btn-teal" id="final-solo-confirm" type="button">подтвердить прямой эфир (автономно)</button>
+        <div class="status-box" id="final-status" role="status" style="margin-top:16px;">
+          выбери, что оставить от этой записи.
         </div>
+
+        <details class="solo-live" id="final-solo-wrap" hidden>
+          <summary>если ведущий не на связи</summary>
+          <p>Останови запись на своей стороне. Живой ответ придёт только в личке.</p>
+          <button class="btn btn-teal" id="final-solo-confirm" type="button">остановить запись самостоятельно</button>
+        </details>
       </div>
     </section>
   </main>
@@ -554,6 +557,9 @@
     <div class="gm-toast-body" id="gm-toast-body"></div>
   </div>
 
+  <script src="scripts/theme.js"></script>
+  <script src="scripts/bridge_config.js"></script>
+  <script src="scripts/bridge.js"></script>
   <script src="scripts/piano.js"></script>
   <script src="scripts/negative.js"></script>
   <script src="scripts/reels.js"></script>

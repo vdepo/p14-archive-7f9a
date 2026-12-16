@@ -16,13 +16,13 @@
     const TARGET_SHIFT = 0;
     const TARGET_TILT = 0;
 
-    let shiftX = Number(shiftSlider.value) || 68;
-    let tiltDeg = Number(tiltSlider.value) || -6;
+    let shiftX = Number(shiftSlider.value);
+    let tiltDeg = Number(tiltSlider.value);
     let showingBack = false;
 
     function getChosenWindows() {
       const w = api.state.windows;
-      return Array.isArray(w) && w.length === 3 ? w : [0, 4, 8];
+      return Array.isArray(w) && w.length === 3 ? w : [];
     }
 
     function isAligned() {
@@ -86,9 +86,6 @@
             c.fillStyle = "rgba(255, 206, 118, 0.96)";
             c.shadowColor = "rgba(255, 194, 92, 0.85)";
             c.shadowBlur = 16;
-          } else if (isLit) {
-            c.fillStyle = "rgba(216, 155, 72, 0.22)";
-            c.shadowBlur = 0;
           } else {
             c.fillStyle = "rgba(18, 24, 32, 0.65)";
             c.shadowBlur = 0;
@@ -114,6 +111,7 @@
     }
 
     function render() {
+      if (!ctx) return;
       const w = canvas.width;
       const h = canvas.height;
       const aligned = isAligned() || api.state.negative;
@@ -176,7 +174,9 @@
       ctx.fillText("ПЛЁНКА СВЕМА-64 // ПОСТ №14 // НОЯБРЬ 1989", 24, 38);
       if (aligned) {
         ctx.fillStyle = "rgba(255, 214, 140, 0.92)";
-        ctx.fillText("ЭКСПОЗИЦИЯ СОВПАЛА • ГОРЯТ ТЕ ЖЕ 3 ОКНА", 24, h - 30);
+        ctx.fillText("ЭКСПОЗИЦИЯ СОВПАЛА • ГОРЯТ ТЕ ЖЕ 3 ОКНА", 24, h - 44);
+        ctx.fillStyle = "rgba(240, 210, 156, 0.76)";
+        ctx.fillText("КАДР 14-05 // СЕРИЯ 13-08", 24, h - 26);
       }
     }
 
@@ -190,8 +190,13 @@
       }
       if (flipBtn) flipBtn.disabled = !aligned;
 
-      if (aligned && !api.state.negative) {
+      if (aligned && api.canOpen("negative") && !api.state.negative) {
         api.state.negative = true;
+        shiftSlider.value = "0";
+        tiltSlider.value = "0";
+        shiftX = tiltDeg = 0;
+        shiftSlider.disabled = tiltSlider.disabled = true;
+        render();
         api.saveState();
         api.updateProgressUI();
         api.playSoftNote(392.0, 1.3, 0.08, "sine");
@@ -203,16 +208,17 @@
           statusBox.textContent =
             `✓ негативы совпали! на снимке 1989 года горят твои окна (${winHuman}). переверни фото, чтобы прочесть штамп на обороте.`;
         }
-        api.sendTelemetry(`совместила негативы 1989 (на фото загорелись её окна: ${winHuman})`);
       }
     }
 
     const onShift = () => {
+      if (!api.canOpen("negative") || api.state.negative) return;
       shiftX = Number(shiftSlider.value);
       render();
       updateStatus();
     };
     const onTilt = () => {
+      if (!api.canOpen("negative") || api.state.negative) return;
       tiltDeg = Number(tiltSlider.value);
       render();
       updateStatus();
@@ -224,12 +230,11 @@
 
     if (flipBtn && backCard) {
       flipBtn.addEventListener("click", () => {
+        if (!api.state.negative) return;
         showingBack = !showingBack;
         backCard.classList.toggle("visible", showingBack);
         flipBtn.textContent = showingBack ? "показать лицевую сторону" : "перевернуть снимок (оборот)";
-        if (showingBack) {
-          api.sendTelemetry("перевернула фото 1989 — прочла «Второй оператор вышел на связь» (DUBL-02)");
-        }
+        if (showingBack && statusBox) statusBox.textContent = "✓ оригинал не должен был запомнить эти окна. Передай DUBL-02 боту, затем проверь катушку.";
       });
     }
 
@@ -238,6 +243,7 @@
       tiltSlider.value = "0";
       shiftX = 0;
       tiltDeg = 0;
+      shiftSlider.disabled = tiltSlider.disabled = true;
       if (flipBtn) flipBtn.disabled = false;
       if (statusBox) {
         statusBox.className = "status-box ok";

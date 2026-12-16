@@ -22,13 +22,14 @@
     </div>
   </header>
 
+  <p class="rcv-storage" id="rcv-storage" role="status" hidden></p>
   <main class="rcv-main">
     <section class="rcv-panel rcv-map-panel">
       <div class="rcv-kicker">интерактивная схема • нижний ярус Поста №14</div>
       <h1>Восстанови маршрут Соколова</h1>
       <p class="rcv-lead">
-        в этот раз роли поменялись: схема станции есть только у тебя, а плёнка со звуками комнат — только у Диспетчера в Telegram.
-        спроси у него, что слышно на диктофоне Соколова на каждом шаге (1 → 6), и проложи маршрут по комнатам ниже.
+        в этот раз роли поменялись: схема станции есть только у тебя, а плёнка со звуками комнат — только у Ромы.
+        спроси у него в личке Telegram, что слышно на диктофоне Соколова на каждом шаге (1 → 6), и проложи маршрут по комнатам ниже.
       </p>
 
       <div class="map-wrap" id="station-map-wrap">
@@ -47,11 +48,11 @@
         <button class="rcv-btn rcv-btn-primary" id="route-check-btn" type="button" disabled>проверить маршрут (0/6)</button>
         <button class="rcv-btn" id="route-undo-btn" type="button">← шаг назад</button>
         <button class="rcv-btn" id="route-clear-btn" type="button">сбросить</button>
-        <button class="rcv-btn rcv-btn-ghost" id="solo-notes-toggle" type="button">если Диспетчер оффлайн</button>
+        <button class="rcv-btn rcv-btn-ghost" id="solo-notes-toggle" type="button" aria-expanded="false" aria-controls="solo-drawer">если ведущий не на связи</button>
       </div>
 
-      <div class="rcv-status" id="rcv-status">
-        свяжись с Диспетчером в Telegram и попроси описать звуки на плёнке Соколова шаг за шагом.
+      <div class="rcv-status" id="rcv-status" role="status">
+        напиши Роме в личку Telegram и попроси описать звуки на плёнке Соколова шаг за шагом.
       </div>
     </section>
 
@@ -69,18 +70,24 @@
         <ol class="solo-list" id="solo-list"></ol>
       </div>
 
-      <div class="epilogue-card" id="epilogue-card">
+      <div class="epilogue-card" id="epilogue-card" tabindex="-1">
         <div class="rcv-kicker" style="color:var(--teal);">АБОНЕНТ №2 НА СВЯЗИ</div>
         <h3>Маршрут Соколова восстановлен</h3>
-        <p>
-          ты прошла весь путь от старого шлюза до Радиорубки №2 — и впервые за всё время сделала это не в одиночку,
-          а в живом разговоре. архив больше не нужен, чтобы держать связь.
-        </p>
-        <div class="epilogue-code">ФИНАЛЬНЫЙ МАРКЕР: ABONENT-02</div>
+        <p id="epilogue-text"></p>
+        <p class="epilogue-letter">«приём. я здесь. теперь можно без шифра»</p>
+        <details class="rcv-secret">
+          <summary>заметка на полях схемы</summary>
+          <p>подвал №0 — Храм мха (вход по ритуалу v_depo).</p>
+        </details>
+        <details class="rcv-secret">
+          <summary>журнал датчика движения: один необъяснённый вход</summary>
+          <p>объект ~20 см, пушистый, требует корм и фото — предположительно йорк по кличке Моника (рядом следы морской свинки).</p>
+        </details>
       </div>
     </aside>
   </main>
 
+  <script src="scripts/theme.js"></script>
   <script src="scripts/receiver.js"></script>
 </body>
 </html>

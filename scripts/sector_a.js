@@ -2,77 +2,103 @@
 (function () {
   "use strict";
 
-  const TELEMETRY_OUT = "https://ntfy.sh/p14-sig-7d4k9m2q";
-  const TELEMETRY_IN = "https://ntfy.sh/p14-cmd-7d4k9m2q/sse";
-  const STORAGE_KEY = "p14_sector_a_v2";
+  const STORAGE_KEY = "p14_sector_a_v3";
+  const MODULE_ORDER = ["gallery", "tuner", "negative", "reels", "journal", "mirror", "board", "final"];
+  const { notes: TARGET_PHRASE, code: THEME_CODE } = window.P14Theme;
+  const notice = document.getElementById("storage-notice");
 
   function safeGetStorage(key) {
-    try {
-      return localStorage.getItem(key);
-    } catch {
-      return null;
-    }
+    try { return localStorage.getItem(key); } catch { return null; }
   }
+
+  const operatorName = String(safeGetStorage("post14_callsign") || safeGetStorage("p14_operator") ||
+    safeGetStorage("p14_callsign") || "sokolov").trim().slice(0, 60) || "sokolov";
 
   function normalizeInputCode(str) {
-    return String(str || "")
-      .trim()
-      .toUpperCase()
-      .replace(/[\s\-–—_]+/g, "");
+    return String(str || "").normalize("NFKC").trim().toUpperCase().replace(/[\s_\-‐‑–—]+/g, "");
   }
 
-  const operatorName =
-    safeGetStorage("post14_callsign") ||
-    safeGetStorage("p14_operator") ||
-    safeGetStorage("p14_callsign") ||
-    "sokolov";
+  function validWindows(w) {
+    return Array.isArray(w) && w.length === 3 && new Set(w).size === 3 &&
+      w.every((n) => Number.isInteger(n) && n >= 0 && n < 9);
+  }
 
-  function defaultState() {
-    return {
-      gallery: false,
-      windows: [], // 3 индекса 0..8
-      tuner: false,
-      rhythm: [], // 4 нормированных интервала
-      improvNotes: [], // 5 сыгранных нот игрока
-      negative: false,
-      reels: false,
-      journal: false,
-      mirror: false,
-      dispatchKey: false,
-      ending: null,
-      liveConfirmed: false,
-      journalVisits: 0,
-      visitedMods: ["gallery"],
-      startedAt: Date.now(),
-    };
+  function validRhythm(r) {
+    return Array.isArray(r) && r.length === 4 && r.every((n) => Number.isFinite(n) && n > 0) &&
+      Math.abs(r.reduce((a, n) => a + n, 0) - 1) <= 0.01;
+  }
+
+  function validNotes(n) {
+    return Array.isArray(n) && n.length === 5 && n.every((v) =>
+      typeof v === "string" && Object.prototype.hasOwnProperty.call(window.P14Piano.KEY_MAP, v));
   }
 
   function loadState() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("p14_sector_a_v1");
-      if (!raw) return defaultState();
-      return Object.assign(defaultState(), JSON.parse(raw));
-    } catch {
-      return defaultState();
-    }
+    let saved = {};
+    try { saved = JSON.parse(safeGetStorage(STORAGE_KEY) || "{}") || {}; } catch {}
+    const gallery = saved.gallery === true;
+    const windows = gallery && validWindows(saved.windows) ? saved.windows : [];
+    const tuner = windows.length === 3 && saved.tuner === true;
+    const ready = tuner && validNotes(saved.improvNotes) && validRhythm(saved.rhythm);
+    const negative = ready && saved.negative === true;
+    const reels = negative && saved.reels === true;
+    const journal = reels && saved.journal === true;
+    const mirror = journal && saved.mirror === true;
+    const dispatchKey = mirror && saved.dispatchKey === true;
+    const ending = dispatchKey && ["KEEP", "SYNC", "LIVE"].includes(saved.ending) ? saved.ending : null;
+    const visitedMods = Array.isArray(saved.visitedMods) ? [...new Set(saved.visitedMods.filter((m) =>
+      MODULE_ORDER.includes(m)))] : ["gallery"];
+    return {
+      gallery, windows, tuner,
+      rhythm: ready ? saved.rhythm : [], improvNotes: ready ? saved.improvNotes : [],
+      negative, reels, journal, mirror, dispatchKey, ending,
+      liveConfirmed: ending === "LIVE" && saved.liveConfirmed === true,
+      journalVisits: Number.isSafeInteger(saved.journalVisits) && saved.journalVisits >= 0 ? saved.journalVisits : 0,
+      visitedMods,
+      startedAt: Number.isSafeInteger(saved.startedAt) && saved.startedAt > 0 ? saved.startedAt : Date.now(),
+    };
   }
 
   const state = loadState();
   let timeOffsetMin = state.ending === "SYNC" || state.liveConfirmed ? 0 : 12;
 
-  function saveState() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {}
+  function noteStorage(text) {
+    if (!notice) return;
+    notice.hidden = false;
+    notice.textContent = text;
   }
 
-  function sendTelemetry(msg) {
-    try {
-      fetch(TELEMETRY_OUT, {
-        method: "POST",
-        body: `[СЕКТОР А] [${operatorName}] ${msg}`,
-      }).catch(() => {});
-    } catch {}
+  if (location.protocol === "file:") {
+    noteStorage("Открыт локальный файл. Позывной и сохранение между страницами могут не перенестись.");
+  }
+
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    catch { noteStorage("Не удалось сохранить прогресс. Игра продолжится, пока открыта эта вкладка."); }
+  }
+
+  function hasCalibration() {
+    return state.gallery && validWindows(state.windows) && state.tuner &&
+      validNotes(state.improvNotes) && validRhythm(state.rhythm);
+  }
+
+  function hasAllEvidence() {
+    return hasCalibration() && state.negative && state.reels && state.journal && state.mirror;
+  }
+
+  function finalAllowed() { return hasAllEvidence() && state.dispatchKey; }
+
+  function canOpen(name) {
+    switch (name) {
+      case "gallery": case "board": return true;
+      case "tuner": return state.gallery && validWindows(state.windows);
+      case "negative": return hasCalibration();
+      case "reels": return hasCalibration() && state.negative;
+      case "journal": return hasCalibration() && state.negative && state.reels;
+      case "mirror": return hasCalibration() && state.negative && state.reels && state.journal;
+      case "final": return finalAllowed();
+      default: return false;
+    }
   }
 
   function formatClock(offsetMin) {
@@ -106,21 +132,70 @@
   let ambientOn = false;
   let ambientTimer = null;
 
-  function getAudio() {
+  function ensureAudio() {
     try {
-      if (!audioCtx) {
+      if (!audioCtx || audioCtx.state === "closed") {
         const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return null;
+        if (!AC) return Promise.resolve(null);
         audioCtx = new AC();
       }
-      if (audioCtx.state === "suspended") {
-        audioCtx.resume().catch(() => {});
+      const ctx = audioCtx;
+      if (ctx.state === "running") return Promise.resolve(ctx);
+      if (ctx.state === "suspended" || ctx.state === "interrupted") {
+        return ctx.resume().then(() => ctx.state === "running" ? ctx : null, () => null);
       }
-      return audioCtx;
-    } catch {
-      return null;
-    }
+    } catch { /* The same puzzle stays usable without sound. */ }
+    return Promise.resolve(null);
   }
+
+  function getAudio() { return audioCtx?.state === "running" ? audioCtx : null; }
+
+  // Safari/iOS может вернуть игру из Telegram в interrupted, а не suspended.
+  for (const gesture of ["click", "pointerup", "keydown"]) {
+    window.addEventListener(gesture, (event) => {
+      if (event.isTrusted && !event.repeat) void ensureAudio();
+    }, { capture: true });
+  }
+
+  function createPlayback() {
+    let runId = 0;
+    let timers = new Set();
+    let stops = new Set();
+    function cancel() {
+      runId++;
+      timers.forEach(clearTimeout);
+      stops.forEach((stop) => stop());
+      timers = new Set();
+      stops = new Set();
+    }
+    function start(run) {
+      cancel();
+      const id = runId;
+      const later = (fn, delay) => {
+        const timer = setTimeout(() => {
+          timers.delete(timer);
+          if (runId === id) fn();
+        }, delay);
+        timers.add(timer);
+      };
+      const track = (stop) => { if (typeof stop === "function") stops.add(stop); };
+      let started = false;
+      const begin = (ctx) => {
+        if (started || runId !== id) return;
+        started = true;
+        run(ctx, later, track);
+      };
+      if (getAudio()) begin(getAudio());
+      else {
+        void ensureAudio().then(begin);
+        later(() => begin(null), 420);
+      }
+    }
+    return { start, cancel };
+  }
+
+  const melodyPlayback = createPlayback();
+  const finalePlayback = createPlayback();
 
   function playSoftNote(freq, duration = 1.4, volume = 0.08, type = "triangle") {
     try {
@@ -185,8 +260,7 @@
     ambientBtn.classList.toggle("active", ambientOn);
     ambientBtn.textContent = ambientOn ? "♪ эмбиент: вкл" : "♪ эмбиент: выкл";
     if (ambientOn) {
-      getAudio();
-      playAmbientChord();
+      void ensureAudio().then(() => { if (ambientOn) playAmbientChord(); });
       ambientTimer = setInterval(playAmbientChord, 5800);
     } else if (ambientTimer) {
       clearInterval(ambientTimer);
@@ -213,10 +287,16 @@
   let mirrorMod = null;
 
   function openModule(modName) {
-    if (modName === "final" && !state.dispatchKey) {
-      showToast("Комната Соколова ещё закрыта. собери улики и введи ключ Диспетчера на Доске нитей.");
+    if (!canOpen(modName)) {
+      showToast(modName === "final" && hasAllEvidence()
+        ? "Введи ключ Диспетчера на Доске нитей."
+        : "Модуль закрыт. Закончи предыдущий этап и проверь Доску нитей.");
       return;
     }
+    if (modName !== "tuner") melodyPlayback.cancel();
+    if (modName !== "reels" && reelsMod) reelsMod.stopPlayback();
+    if (modName !== "mirror" && mirrorMod) mirrorMod.stopPlayback();
+    if (modName !== "final") finalePlayback.cancel();
     activeMod = modName;
     document.querySelectorAll(".module-view").forEach((el) => {
       el.classList.toggle("active", el.id === `mod-${modName}`);
@@ -249,7 +329,9 @@
       renderMiniBeacon();
     }
     saveState();
-    sendTelemetry(`открыла модуль: ${modName}`);
+    if (window.matchMedia && window.matchMedia("(max-width: 900px)").matches) {
+      document.getElementById("workspace").scrollIntoView({ block: "start" });
+    }
   }
 
   document.querySelectorAll(".dock-item").forEach((btn) => {
@@ -261,15 +343,11 @@
     return state.negative && state.reels;
   }
 
-  function allCoreCluesReady() {
-    return state.gallery && state.tuner && state.journal && state.mirror;
-  }
-
   function updateProgressUI() {
     const tapeOk = hasTapeEvidence();
     const solved = [
-      state.gallery,
-      state.tuner,
+      state.gallery && validWindows(state.windows),
+      hasCalibration(),
       tapeOk,
       state.journal,
       state.mirror,
@@ -286,16 +364,18 @@
       el.classList.toggle("done", done);
     };
 
-    setBadge("badge-gallery", state.gallery && state.windows.length === 3, "готово", state.gallery ? "3 окна" : "новая");
-    setBadge("badge-tuner", state.tuner && state.rhythm.length === 4, "готово", state.gallery ? "94.6 МГц" : "ждёт");
+    setBadge("badge-gallery", state.gallery && validWindows(state.windows), "готово", state.gallery ? "3 окна" : "новая");
+    setBadge("badge-tuner", hasCalibration(), "готово", canOpen("tuner") ? "доступен" : "ждёт");
     setBadge("badge-negative", state.negative, "готово", state.windows.length === 3 ? "негатив" : "ждёт");
     setBadge("badge-reels", state.reels, "готово", state.rhythm.length === 4 ? "катушки" : "ждёт");
     setBadge("badge-journal", state.journal, "готово", "ждёт");
-    setBadge("badge-mirror", state.mirror, "готово", "дубль 02");
-    setBadge("badge-final", state.dispatchKey, "открыто", "закрыто");
-
-    const dockFinal = document.getElementById("dock-final");
-    dockFinal.classList.toggle("locked", !state.dispatchKey);
+    setBadge("badge-mirror", state.mirror, "готово", "ждёт");
+    setBadge("badge-final", finalAllowed(), "открыто", "закрыто");
+    document.querySelectorAll(".dock-item").forEach((btn) => {
+      const allowed = canOpen(btn.dataset.mod);
+      btn.classList.toggle("locked", !allowed);
+      btn.setAttribute("aria-disabled", String(!allowed));
+    });
 
     const setClue = (idx, done, codeText) => {
       const card = document.getElementById(`clue-${idx}`);
@@ -303,8 +383,8 @@
       if (card) card.classList.toggle("solved", done);
       if (code) code.textContent = done ? `✓ подтверждено: ${codeText}` : "статус: не найдено";
     };
-    setClue(1, state.gallery, "KADR-011 (94.6 МГц)");
-    setClue(2, state.tuner, "NOTY-EABD");
+    setClue(1, state.gallery && validWindows(state.windows), "KADR-011 (94.6 МГц)");
+    setClue(2, hasCalibration(), THEME_CODE);
     setClue(3, tapeOk, "DUBL-02 + TAPE-12");
     setClue(4, state.journal, "MIRROR-12");
     setClue(5, state.mirror, "IMP-89 (записка Соколова)");
@@ -313,7 +393,7 @@
     // Резервная кнопка без ведущего, если собраны все основные улики
     const soloBtn = document.getElementById("solo-unlock-btn");
     if (soloBtn) {
-      soloBtn.style.display = allCoreCluesReady() && !state.dispatchKey ? "inline-flex" : "none";
+      soloBtn.style.display = hasAllEvidence() && !state.dispatchKey ? "inline-flex" : "none";
     }
 
     drawBoardThreads();
@@ -428,21 +508,6 @@
     ctx.arc(246, 122, 48, 0, Math.PI * 2);
     ctx.fill();
 
-    // Силуэт станции справа с 3 выбранными окнами (если уже откалиброваны)
-    if (Array.isArray(state.windows) && state.windows.length === 3) {
-      const sx = 540;
-      const sy = h * 0.62 - 64;
-      ctx.fillStyle = "#0d1116";
-      ctx.fillRect(sx, sy, 84, 64);
-      for (let i = 0; i < 9; i++) {
-        const col = i % 3;
-        const row = Math.floor(i / 3);
-        const lit = state.windows.includes(i);
-        ctx.fillStyle = lit ? "rgba(255, 212, 128, 0.92)" : "rgba(255, 255, 255, 0.07)";
-        ctx.fillRect(sx + 12 + col * 22, sy + 10 + row * 17, 14, 11);
-      }
-    }
-
     ctx.fillStyle = "rgba(234, 227, 210, 0.42)";
     ctx.font = '12px "SF Mono", monospace';
     ctx.fillText("ЭТЮД №011 // МАЯК НА БЕЛОМ (И. СОКОЛОВ, 1989)", 22, h - 18);
@@ -476,6 +541,7 @@
   }
 
   function renderPainting() {
+    if (!pCtx) return;
     const w = pCanvas.width;
     const h = pCanvas.height;
     pCtx.save();
@@ -518,7 +584,9 @@
   }
 
   function updatePointerFromEvent(e) {
+    if (lensMode !== "uv") return;
     const rect = pCanvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
     const clientX = e.touches ? e.touches[0].clientX : e.clientX;
     const clientY = e.touches ? e.touches[0].clientY : e.clientY;
     pointer.x = ((clientX - rect.left) / rect.width) * pCanvas.width;
@@ -531,7 +599,7 @@
   pCanvas.addEventListener("pointerdown", updatePointerFromEvent);
   pCanvas.addEventListener("touchstart", (e) => updatePointerFromEvent(e), { passive: true });
   pCanvas.addEventListener("touchmove", (e) => {
-    e.preventDefault();
+    if (lensMode === "uv") e.preventDefault();
     updatePointerFromEvent(e);
   }, { passive: false });
 
@@ -557,48 +625,53 @@
   const winCountPill = document.getElementById("windows-count-pill");
   const winSaveBtn = document.getElementById("windows-save-btn");
   const winStatusNote = document.getElementById("windows-status-note");
-  let selectedWindows = Array.isArray(state.windows) ? [...state.windows] : [];
+  let selectedWindows = [...state.windows];
 
   function renderWindowsGrid() {
     if (!winGrid) return;
-    winGrid.textContent = "";
+    const saved = validWindows(state.windows);
+    Array.from(winGrid.children).forEach((btn, i) => {
+      const lit = selectedWindows.includes(i);
+      btn.classList.toggle("lit", lit);
+      btn.setAttribute("aria-pressed", String(lit));
+      btn.disabled = saved;
+    });
+    if (winCountPill) winCountPill.textContent = "выбрано: " + selectedWindows.length + "/3";
+    if (winSaveBtn) winSaveBtn.disabled = saved || selectedWindows.length !== 3;
+    if (saved && winStatusNote) winStatusNote.textContent = "✓ окна зафиксированы. Переходи к тюнеру.";
+  }
+
+  if (winGrid) {
     for (let i = 0; i < 9; i++) {
       const btn = document.createElement("button");
       btn.type = "button";
-      const lit = selectedWindows.includes(i);
-      btn.className = "win-cell" + (lit ? " lit" : "");
+      btn.className = "win-cell";
       btn.textContent = String(i + 1);
+      btn.setAttribute("aria-label", "окно " + (i + 1));
       btn.addEventListener("click", () => {
-        if (selectedWindows.includes(i)) {
-          selectedWindows = selectedWindows.filter((x) => x !== i);
-        } else if (selectedWindows.length < 3) {
-          selectedWindows.push(i);
-        } else {
-          selectedWindows.shift();
-          selectedWindows.push(i);
+        if (!state.gallery || validWindows(state.windows)) return;
+        if (selectedWindows.includes(i)) selectedWindows = selectedWindows.filter((x) => x !== i);
+        else if (selectedWindows.length < 3) selectedWindows.push(i);
+        else {
+          if (winStatusNote) winStatusNote.textContent = "сначала погаси одно из выбранных окон";
+          return;
         }
+        if (winStatusNote) winStatusNote.textContent = "выбери ровно три окна";
         playSoftNote(300 + i * 28, 0.25, 0.05, "sine");
         renderWindowsGrid();
       });
       winGrid.appendChild(btn);
     }
-    if (winCountPill) winCountPill.textContent = `выбрано: ${selectedWindows.length}/3`;
-    if (winSaveBtn) winSaveBtn.disabled = selectedWindows.length !== 3;
   }
 
   if (winSaveBtn) {
     winSaveBtn.addEventListener("click", () => {
-      if (selectedWindows.length !== 3) return;
+      if (!state.gallery || validWindows(state.windows) || !validWindows(selectedWindows)) return;
       state.windows = [...selectedWindows].sort((a, b) => a - b);
       saveState();
-      renderPainting();
+      renderWindowsGrid();
       updateProgressUI();
-      if (negativeMod) negativeMod.render();
-      if (mirrorMod) mirrorMod.render();
-      const human = state.windows.map((i) => i + 1).join(", ");
-      if (winStatusNote) winStatusNote.textContent = `✓ окна ${human} зафиксированы — переходи в «02. Тюнер частот»`;
       playSoftNote(493.88, 0.8, 0.08, "sine");
-      sendTelemetry(`выбрала 3 окна калибровки: [${human}]`);
     });
   }
 
@@ -610,6 +683,9 @@
 
   const galleryInput = document.getElementById("gallery-input");
   const galleryStatus = document.getElementById("gallery-status");
+  if (!pCtx) galleryStatus.textContent = "Холст недоступен. Резервная подпись: KADR-011 • 94.6 МГц.";
+  if (state.gallery) galleryStatus.textContent = "✓ штамп KADR-011 и частота 94.6 МГц подтверждены.";
+  if (state.gallery) galleryStatus.className = "status-box ok";
   document.getElementById("gallery-submit").addEventListener("click", () => {
     const val = normalizeInputCode(galleryInput.value);
     if (val === "KADR011" || val === "КАДР011") {
@@ -621,7 +697,6 @@
       galleryStatus.textContent =
         "✓ улика I зафиксирована (KADR-011). зажги 3 окна ниже для калибровки маяка, затем переходи в «02. Тюнер частот» (94.6 МГц) и отправь KADR-011 в Telegram-бот!";
       playSoftNote(523.25, 0.9, 0.08);
-      sendTelemetry("решила Модуль 1 (KADR-011)");
     } else {
       galleryStatus.className = "status-box warn";
       galleryStatus.textContent = "код не совпадает. включи УФ-фонарик или инфракрасный фильтр и посмотри на башню.";
@@ -630,16 +705,16 @@
 
   // ===== МОДУЛЬ 2: АКУСТИЧЕСКИЙ ТЮНЕР + ПИАНИНО «КРАСНЫЙ ОКТЯБРЬ» + ИМПРОВИЗАЦИЯ =====
   const TARGET_FREQ = 94.6;
-  const TARGET_PHRASE = window.P14Piano ? window.P14Piano.TARGET_PHRASE : ["E4", "A4", "B4", "C5", "G#4", "A4"];
-  const TARGET_PCS = TARGET_PHRASE.map((n) => n.replace(/[0-9]/g, ""));
-  let currentFreq = 91.2;
+  let currentFreq = state.tuner ? TARGET_FREQ : 91.2;
   let synthBuffer = [];
   let showStaffHints = false;
   let recordingImprov = false;
   let improvBuffer = [];
   let tapTimes = [];
+  let entryMode = null;
 
   const freqSlider = document.getElementById("freq-slider");
+  freqSlider.value = currentFreq.toFixed(1);
   const freqVal = document.getElementById("freq-val");
   const signalPill = document.getElementById("signal-pill");
   const playMelodyBtn = document.getElementById("play-melody-btn");
@@ -658,7 +733,7 @@
   const sCtx = scopeCanvas.getContext("2d");
 
   function isFreqLocked() {
-    return Math.abs(currentFreq - TARGET_FREQ) <= 0.25;
+    return Math.abs(currentFreq - TARGET_FREQ) < 0.01;
   }
 
   function renderStaff(activeIdx = -1) {
@@ -673,6 +748,7 @@
       scopeRafId = null;
       return;
     }
+    if (!sCtx) { scopeRafId = null; return; }
     const w = scopeCanvas.width;
     const h = scopeCanvas.height;
     const dist = Math.abs(currentFreq - TARGET_FREQ);
@@ -720,7 +796,7 @@
     const dist = Math.abs(currentFreq - TARGET_FREQ);
     const locked = isFreqLocked();
     signalPill.classList.toggle("locked", locked);
-    if (locked || state.tuner) {
+    if (locked) {
       if (staffSheet) staffSheet.classList.add("visible");
       renderStaff(-1);
     } else if (staffSheet) {
@@ -732,27 +808,33 @@
       playMelodyBtn.disabled = false;
       if (pianoHintBtn) pianoHintBtn.disabled = false;
       melodyHint.textContent = showStaffHints
-        ? "ноты: E – A – B – C – G♯ – A"
+        ? "ноты: " + TARGET_PHRASE.map((n) => n.replace("#", "♯")).join(" – ")
         : "нотный лист открыт • сыграй с листа или на слух";
     } else if (dist < 1.5) {
+      melodyHint.textContent = "нотный лист: ждёт частоту";
       signalPill.textContent = "близко... ловится гармоника";
       playMelodyBtn.disabled = true;
       if (pianoHintBtn) pianoHintBtn.disabled = true;
     } else {
+      melodyHint.textContent = "нотный лист: ждёт частоту";
       signalPill.textContent = "поиск несущей...";
       playMelodyBtn.disabled = true;
       if (pianoHintBtn) pianoHintBtn.disabled = true;
     }
   }
 
-  freqSlider.addEventListener("input", () => {
-    currentFreq = parseFloat(freqSlider.value);
+  function changeFrequency() {
+    const next = parseFloat(freqSlider.value);
+    if (currentFreq !== next && (!isFreqLocked() || next !== TARGET_FREQ)) {
+      synthBuffer = [];
+      synthSeqEl.textContent = "сыграно: —";
+      melodyPlayback.cancel();
+    }
+    currentFreq = next;
     updateTunerUI();
-  });
-  freqSlider.addEventListener("change", () => {
-    currentFreq = parseFloat(freqSlider.value);
-    updateTunerUI();
-  });
+  }
+  freqSlider.addEventListener("input", changeFrequency);
+  freqSlider.addEventListener("change", changeFrequency);
 
   // Калибровка импровизации (5 нот на пианино или ритм)
   const rhythmCard = document.getElementById("rhythm-calib-card");
@@ -764,121 +846,93 @@
   const rhythmNote = document.getElementById("rhythm-status-note");
 
   function renderRhythmDots() {
-    const activeNotes = improvBuffer.length > 0
-      ? improvBuffer
-      : (Array.isArray(state.improvNotes) && state.improvNotes.length === 5 ? state.improvNotes : []);
-    const activeCount = improvBuffer.length > 0
-      ? improvBuffer.length
-      : (tapTimes.length > 0 ? tapTimes.length : (state.rhythm.length === 4 ? 5 : 0));
-
+    const saved = hasCalibration();
+    const activeNotes = saved ? state.improvNotes : improvBuffer;
     rhythmDots.forEach((dot, idx) => {
-      const filled = idx < activeCount;
-      dot.classList.toggle("hit", filled);
-      if (activeNotes[idx]) {
-        dot.textContent = activeNotes[idx].replace("#", "♯");
-      } else {
-        dot.textContent = filled ? "♪" : "•";
-      }
+      dot.classList.toggle("hit", idx < activeNotes.length);
+      dot.textContent = activeNotes[idx] ? activeNotes[idx].replace("#", "♯") : "•";
     });
-    if (rhythmCountPill) {
-      rhythmCountPill.textContent = `нот: ${activeCount}/5`;
+    if (rhythmCountPill) rhythmCountPill.textContent = "нот: " + activeNotes.length + "/5";
+    if (improvRecBtn) {
+      improvRecBtn.classList.toggle("active-tool", recordingImprov);
+      improvRecBtn.textContent = saved ? "фраза зафиксирована" :
+        recordingImprov ? "остановить запись" : "● записать фразу на пианино";
+      improvRecBtn.disabled = saved;
     }
+    if (rhythmTapBtn) rhythmTapBtn.disabled = saved;
+    if (rhythmResetBtn) rhythmResetBtn.disabled = saved;
+    if (pianoModeLabel) pianoModeLabel.textContent = recordingImprov
+      ? "● запись: сыграй любые 5 нот" : "пианино комнаты отдыха (C4–E5) • свободная игра";
+    if (saved && rhythmNote) rhythmNote.textContent = "✓ твоя фраза сохранена. Открой «03. Обратная экспозиция».";
   }
 
-  function finishImprovCalibration(notesArr, timesArr) {
-    const diffs = [];
-    for (let i = 1; i < timesArr.length; i++) {
-      diffs.push(Math.max(80, timesArr[i] - timesArr[i - 1]));
-    }
-    const total = diffs.reduce((a, b) => a + b, 0);
-    state.rhythm = diffs.map((d) => Number((d / total).toFixed(3)));
-    state.improvNotes = [...notesArr];
+  function resetCapture() {
     recordingImprov = false;
-    if (improvRecBtn) {
-      improvRecBtn.classList.remove("active-tool");
-      improvRecBtn.textContent = "● перезаписать фразу (5 нот)";
-    }
-    if (pianoModeLabel) {
-      pianoModeLabel.textContent = "пианино комнаты отдыха (C4–E5) • свободная игра:";
-    }
-    saveState();
-    updateProgressUI();
+    entryMode = null;
+    improvBuffer = [];
+    tapTimes = [];
     renderRhythmDots();
-    if (reelsMod) reelsMod.render();
-    if (mirrorMod) mirrorMod.render();
-    const pretty = notesArr.map((n) => n.replace("#", "♯")).join(" – ");
-    if (rhythmNote) {
-      rhythmNote.textContent = `✓ твоя фраза (${pretty}) сохранена! открой «03. Обратная экспозиция» и «04. Две катушки».`;
-    }
-    sendTelemetry(`сыграла свою фразу-импровизацию (5 нот): [${notesArr.join(", ")}] | ритм: [${state.rhythm.join(", ")}]`);
+  }
+
+  function finishImprovCalibration() {
+    if (!state.tuner || !validNotes(improvBuffer) || tapTimes.length !== 5) return;
+    const diffs = tapTimes.slice(1).map((t, i) => Math.max(50, t - tapTimes[i]));
+    const total = diffs.reduce((a, b) => a + b, 0);
+    state.rhythm = diffs.map((d) => d / total);
+    state.improvNotes = [...improvBuffer];
+    saveState();
+    resetCapture();
+    updateProgressUI();
   }
 
   if (improvRecBtn) {
     improvRecBtn.addEventListener("click", () => {
-      recordingImprov = !recordingImprov;
-      if (recordingImprov) {
-        improvBuffer = [];
-        tapTimes = [];
-        improvRecBtn.classList.add("active-tool");
-        improvRecBtn.textContent = "● идёт запись... играй 5 нот на пианино";
-        if (pianoModeLabel) {
-          pianoModeLabel.textContent = "● ЗАПИСЬ ИМПРОВИЗАЦИИ: сыграй любые 5 нот на пианино выше!";
-        }
-        if (rhythmNote) rhythmNote.textContent = "сыграй 5 любых нот в своём темпе на клавиатуре выше";
-        renderRhythmDots();
-        const pk = document.getElementById("piano-keyboard");
-        if (pk) pk.scrollIntoView({ behavior: "smooth", block: "center" });
-      } else {
-        improvRecBtn.classList.remove("active-tool");
-        improvRecBtn.textContent = "● записать фразу на пианино";
-        if (pianoModeLabel) {
-          pianoModeLabel.textContent = "пианино комнаты отдыха (C4–E5) • свободная игра:";
-        }
+      if (!state.tuner || hasCalibration()) return;
+      const wasRecording = recordingImprov;
+      resetCapture();
+      if (wasRecording) {
+        if (rhythmNote) rhythmNote.textContent = "запись отменена";
+        return;
       }
+      entryMode = "piano";
+      recordingImprov = true;
+      renderRhythmDots();
+      if (rhythmNote) rhythmNote.textContent = "сыграй пять нот на клавиатуре выше";
+      const pk = document.getElementById("piano-keyboard");
+      if (pk) pk.scrollIntoView({ block: "center" });
     });
   }
 
   if (rhythmTapBtn) {
     rhythmTapBtn.addEventListener("click", () => {
-      recordingImprov = false;
-      if (tapTimes.length >= 5) {
-        tapTimes = [];
-        improvBuffer = [];
+      if (!state.tuner || hasCalibration()) return;
+      if (entryMode !== "tap") {
+        resetCapture();
+        entryMode = "tap";
       }
-      const fallbackNotes = ["A4", "C5", "E5", "D5", "B4"];
-      const idx = tapTimes.length;
-      const now = performance.now();
-      tapTimes.push(now);
-      improvBuffer.push(fallbackNotes[idx]);
-      if (window.P14Piano) {
-        window.P14Piano.playNote(getAudio, fallbackNotes[idx], { duration: 0.7, gain: 0.13 });
-      } else {
-        playSoftNote(392.0, 0.18, 0.08, "triangle");
-      }
+      const note = ["A4", "C5", "E5", "D5", "B4"][tapTimes.length];
+      improvBuffer.push(note);
+      tapTimes.push(performance.now());
+      void ensureAudio().then((ctx) => {
+        if (ctx) window.P14Piano.playNote(getAudio, note, { duration: 0.7, gain: 0.13 });
+      });
       renderRhythmDots();
-
-      if (tapTimes.length === 5) {
-        finishImprovCalibration(improvBuffer, tapTimes);
-      }
+      if (tapTimes.length === 5) finishImprovCalibration();
     });
   }
 
   if (rhythmResetBtn) {
     rhythmResetBtn.addEventListener("click", () => {
-      recordingImprov = false;
-      tapTimes = [];
-      improvBuffer = [];
-      if (improvRecBtn) {
-        improvRecBtn.classList.remove("active-tool");
-        improvRecBtn.textContent = "● записать фразу на пианино";
-      }
-      renderRhythmDots();
+      if (hasCalibration()) return;
+      resetCapture();
       if (rhythmNote) rhythmNote.textContent = "нажми «записать» и сыграй 5 нот";
     });
   }
 
   if (state.tuner && rhythmCard) {
     rhythmCard.classList.add("visible");
+    tunerStatus.className = "status-box ok";
+    tunerStatus.textContent = "✓ тема подтверждена. Код: " + THEME_CODE + ". Оставь свою фразу, если ещё не сыграла.";
   }
   renderRhythmDots();
 
@@ -887,6 +941,7 @@
     ? window.P14Piano.init({
         container: document.getElementById("piano-keyboard"),
         getAudio,
+        ensureAudio,
         isKeyboardActive: () => activeMod === "tuner",
         onEasterEgg: (egg) => {
           if (easterCard && easterTitle && easterText) {
@@ -894,41 +949,34 @@
             easterText.textContent = egg.note;
             easterCard.classList.add("visible");
           }
-          sendTelemetry(`сыграла пасхалку на пианино: ${egg.title}!`);
         },
         onNotePress: (info) => {
-          // Режим записи 5-нотной импровизации
-          if (recordingImprov) {
+          if (recordingImprov && !hasCalibration()) {
             improvBuffer.push(info.note);
             tapTimes.push(performance.now());
             renderRhythmDots();
-            synthSeqEl.textContent = `запись: ${improvBuffer.map((n) => n.replace("#", "♯")).join(" – ")}`;
-            if (improvBuffer.length === 5) {
-              finishImprovCalibration(improvBuffer, tapTimes);
-            }
+            synthSeqEl.textContent = "запись: " + improvBuffer.map((n) => n.replace("#", "♯")).join(" – ");
+            if (improvBuffer.length === 5) finishImprovCalibration();
             return;
           }
-
-          // Обычная игра / подбор темы Соколова
-          synthBuffer.push(info.pc);
-          if (synthBuffer.length > TARGET_PCS.length) synthBuffer.shift();
-          synthSeqEl.textContent = `сыграно: ${synthBuffer.map((n) => n.replace("#", "♯")).join(" – ")}`;
-
-          if (!isFreqLocked() && !state.tuner) {
+          if (!isFreqLocked()) {
+            synthBuffer = [];
+            synthSeqEl.textContent = "сыграно: " + info.note.replace("#", "♯");
             return;
           }
+          synthBuffer.push(info.note);
+          if (synthBuffer.length > TARGET_PHRASE.length) synthBuffer.shift();
+          synthSeqEl.textContent = "сыграно: " + synthBuffer.map((n) => n.replace("#", "♯")).join(" – ");
 
-          if (!state.tuner && synthBuffer.length === TARGET_PCS.length) {
-            if (synthBuffer.join("|") === TARGET_PCS.join("|")) {
-              state.tuner = true;
-              saveState();
-              updateProgressUI();
-              if (rhythmCard) rhythmCard.classList.add("visible");
-              tunerStatus.className = "status-box ok";
-              tunerStatus.textContent =
-                "✓ тема Соколова подтверждена! код улики II: NOTY-EABD (отправь в Telegram-бот). ниже запиши свою 5-нотную фразу на этом пианино.";
-              sendTelemetry("сыграла тему Соколова на пианино (Модуль 2, NOTY-EABD)");
-            }
+          if (!state.tuner && canOpen("tuner") && synthBuffer.length === TARGET_PHRASE.length &&
+              synthBuffer.every((note, i) => note === TARGET_PHRASE[i])) {
+            state.tuner = true;
+            saveState();
+            updateProgressUI();
+            if (rhythmCard) rhythmCard.classList.add("visible");
+            tunerStatus.className = "status-box ok";
+            tunerStatus.textContent = "✓ тема Соколова подтверждена! Код: " + THEME_CODE +
+              " (можно передать боту). Ниже оставь свою фразу из пяти нот.";
           }
         },
       })
@@ -948,26 +996,24 @@
       const next = !pianoMod.getSustain();
       pianoMod.setSustain(next);
       pianoSustainBtn.classList.toggle("active-tool", next);
+      pianoSustainBtn.setAttribute("aria-pressed", String(next));
       pianoSustainBtn.textContent = next ? "педаль: вкл" : "педаль: выкл";
     });
   }
 
   playMelodyBtn.addEventListener("click", () => {
-    getAudio();
-    const stepMs = 540;
-    TARGET_PHRASE.forEach((n, idx) => {
-      setTimeout(() => {
-        if (pianoMod) {
-          pianoMod.playNote(n, { duration: 1.35, gain: 0.15 });
-          if (showStaffHints) pianoMod.flashKey(n, "hint-flash", 420);
-        } else {
-          playSoftNote(440, 0.85, 0.1, "triangle");
-        }
-        renderStaff(idx);
-      }, idx * stepMs);
+    if (!canOpen("tuner") || !isFreqLocked()) return;
+    melodyPlayback.start((ctx, later, track) => {
+      const start = ctx ? ctx.currentTime + 0.045 : 0;
+      TARGET_PHRASE.forEach((note, i) => {
+        if (ctx && pianoMod) track(pianoMod.playNote(note, { at: start + i * 0.54, duration: 1.35, gain: 0.15 }));
+        later(() => {
+          if (showStaffHints && pianoMod) pianoMod.flashKey(note, "hint-flash", 420);
+          renderStaff(i);
+        }, 45 + i * 540);
+      });
+      later(() => renderStaff(-1), 45 + TARGET_PHRASE.length * 540 + 400);
     });
-    setTimeout(() => renderStaff(-1), TARGET_PHRASE.length * stepMs + 400);
-    sendTelemetry("поймала частоту 94.6 МГц и прослушала тему Соколова на пианино");
   });
 
   updateTunerUI();
@@ -1039,6 +1085,8 @@
         const b = document.createElement("button");
         b.type = "button";
         b.title = title;
+        b.setAttribute("aria-label", title);
+        b.disabled = state.journal || idx + dir < 0 || idx + dir >= chronoOrder.length;
         b.textContent = sym;
         b.addEventListener("click", () => {
           const j = idx + dir;
@@ -1059,17 +1107,22 @@
   renderJournalDynamic();
 
   const journalStatus = document.getElementById("journal-status");
+  if (state.journal) {
+    journalStatus.className = "status-box ok";
+    journalStatus.textContent = "✓ хронология восстановлена. Код: MIRROR-12. Дальше «06. Чужой стол».";
+  }
   document.getElementById("chrono-check").addEventListener("click", () => {
+    if (!canOpen("journal") || state.journal) return;
     const ids = chronoOrder.map((x) => x.id).join(",");
     if (ids === "1,2,3,4") {
       state.journal = true;
+      renderChronoList();
       saveState();
       updateProgressUI();
       journalStatus.className = "status-box ok";
       journalStatus.textContent =
         "✓ хронология восстановлена! код улики: MIRROR-12 — отправь его в Telegram-бот и загляни в «06. Чужой стол».";
       playSoftNote(440, 1.1, 0.09);
-      sendTelemetry("решила Модуль 5 (MIRROR-12)");
     } else {
       journalStatus.className = "status-box warn";
       journalStatus.textContent = "порядок ещё перепутан. выстрой события от 1989 года к сегодняшнему дню.";
@@ -1081,20 +1134,19 @@
   const boardStatus = document.getElementById("board-status");
 
   document.getElementById("dispatch-key-submit").addEventListener("click", () => {
-    if (!allCoreCluesReady()) {
+    if (!hasAllEvidence()) {
       boardStatus.className = "status-box warn";
       boardStatus.textContent =
-        "сначала собери основные улики (Реставратор, Тюнер, Журнал и расхождение на Чужом столе), чтобы замкнуть нити.";
+        "сначала собери все улики, включая снимок, катушки и собственную фразу.";
       return;
     }
     const val = normalizeInputCode(dispatchInput.value);
-    if (val === "OTKRYT" || val === "ОТКРЫТЬ" || val === "ОТКРЫТ" || val === "SVET89" || val === "IMP89") {
+    if (val === "OTKRYT" || val === "ОТКРЫТЬ" || val === "ОТКРЫТ") {
       state.dispatchKey = true;
       saveState();
       updateProgressUI();
       boardStatus.className = "status-box ok";
       boardStatus.textContent = "✓ Комната Соколова открыта! переходим к финальному экспонату...";
-      sendTelemetry("ввела ключ Диспетчера и открыла Комнату Соколова");
       setTimeout(() => openModule("final"), 850);
     } else {
       boardStatus.className = "status-box warn";
@@ -1106,113 +1158,92 @@
   const soloUnlockBtn = document.getElementById("solo-unlock-btn");
   if (soloUnlockBtn) {
     soloUnlockBtn.addEventListener("click", () => {
-      if (!allCoreCluesReady()) return;
+      if (!hasAllEvidence()) return;
       state.dispatchKey = true;
       saveState();
       updateProgressUI();
       boardStatus.className = "status-box ok";
       boardStatus.textContent = "✓ активирован резервный протокол без ведущего. Комната Соколова открыта.";
-      sendTelemetry("открыла Комнату Соколова по резервному протоколу");
       setTimeout(() => openModule("final"), 750);
     });
   }
 
-  // ===== МОДУЛЬ 8: ФИНАЛ (KEEP / SYNC / LIVE «ПРЯМОЙ ЭФИР») =====
+  // ===== МОДУЛЬ 8: ФИНАЛ =====
   const finalStatus = document.getElementById("final-status");
   const liveBanner = document.getElementById("live-banner");
+  const part3Link = document.getElementById("part3-link");
   const finalSoloWrap = document.getElementById("final-solo-wrap");
   const finalSoloBtn = document.getElementById("final-solo-confirm");
   const miniBeacon = document.getElementById("final-mini-beacon");
+  const endingButtons = document.querySelectorAll("[data-ending]");
+  let toastTimer = null;
 
   function renderMiniBeacon() {
     if (!miniBeacon) return;
     miniBeacon.textContent = "";
-    const chosen = Array.isArray(state.windows) && state.windows.length === 3 ? state.windows : [0, 4, 8];
-    const litNow = state.liveConfirmed || state.ending === "KEEP";
+    const litNow = finalAllowed() && (state.liveConfirmed || state.ending === "KEEP");
     for (let i = 0; i < 9; i++) {
       const cell = document.createElement("span");
-      if (litNow && chosen.includes(i)) cell.classList.add("lit");
+      if (litNow && state.windows.includes(i)) cell.classList.add("lit");
       miniBeacon.appendChild(cell);
     }
   }
 
-  function activateLiveBroadcast() {
-    state.ending = "LIVE";
-    state.liveConfirmed = true;
-    timeOffsetMin = 0;
-    saveState();
+  function renderEnding() {
+    const ending = finalAllowed() ? state.ending : null;
+    const liveDone = ending === "LIVE" && state.liveConfirmed;
+    const waiting = ending === "LIVE" && !liveDone;
+    timeOffsetMin = ending === "SYNC" || liveDone ? 0 : 12;
     tickClock();
     renderMiniBeacon();
-    if (liveBanner) liveBanner.classList.add("visible");
-    if (finalSoloWrap) finalSoloWrap.style.display = "none";
-    if (finalStatus) {
-      finalStatus.className = "status-box ok";
-      finalStatus.textContent =
-        "✓ прямой эфир подтверждён. запись копии остановлена, часы больше не спешат, а на маяке горят твои три окна.";
+    liveBanner.classList.toggle("visible", liveDone);
+    part3Link.hidden = !(ending === "KEEP" || ending === "SYNC" || liveDone);
+    finalSoloWrap.hidden = !waiting;
+    if (!waiting) finalSoloWrap.open = false;
+    endingButtons.forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.ending === ending)));
+    finalStatus.className = ending ? "status-box ok" : "status-box";
+    if (liveDone) {
+      finalStatus.textContent = "✓ запись копии остановлена. На маяке горят твои три окна.";
+    } else if (waiting) {
+      finalStatus.textContent = "Задай Роме в личке Telegram любой неожиданный вопрос. Не боту. " +
+        "Когда он ответит своим голосом, вернись сюда: Рома остановит запись.";
+    } else if (ending === "KEEP") {
+      finalStatus.textContent = "✓ маяк остался гореть. Сектор А сохранён как галерея памяти.";
+    } else if (ending === "SYNC") {
+      finalStatus.textContent = "✓ часы идут в настоящем времени. Архив закрылся спокойно.";
+    } else {
+      finalStatus.textContent = "выбери, что оставить от этой записи.";
     }
-    [261.63, 329.63, 392.0, 493.88, 523.25].forEach((f, i) => {
-      setTimeout(() => playSoftNote(f, 2.8, 0.08, "sine"), i * 190);
+  }
+
+  function playFinale() {
+    finalePlayback.start((_ctx, later) => {
+      [261.63, 329.63, 392.0, 493.88, 523.25].forEach((f, i) =>
+        later(() => playSoftNote(f, 2.4, 0.06, "sine"), i * 180));
     });
   }
 
-  if (state.liveConfirmed) {
-    if (liveBanner) liveBanner.classList.add("visible");
+  function activateLiveBroadcast() {
+    if (!finalAllowed() || state.ending !== "LIVE" || state.liveConfirmed) return false;
+    state.liveConfirmed = true;
+    saveState();
+    renderEnding();
+    // Входящая команда не активирует аудио самостоятельно.
+    if (getAudio()) playFinale();
+    return true;
   }
 
-  document.querySelectorAll("[data-ending]").forEach((btn) => {
+  endingButtons.forEach((btn) => {
     btn.addEventListener("click", () => {
-      const choice = btn.dataset.ending;
-      state.ending = choice;
+      if (!finalAllowed() || state.ending === btn.dataset.ending) return;
+      state.ending = btn.dataset.ending;
+      state.liveConfirmed = false;
       saveState();
-
-      if (choice === "LIVE") {
-        if (finalStatus) {
-          finalStatus.className = "status-box ok";
-          finalStatus.textContent =
-            "✓ выбран «Прямой эфир». задай Диспетчеру в Telegram любой неожиданный вопрос — он ответит тебе своим настоящим голосом без радиоэффектов и остановит запись.";
-        }
-        if (finalSoloWrap) finalSoloWrap.style.display = "flex";
-        sendTelemetry("выбрала финал III: LIVE (Прямой эфир) — ждёт твоего живого ответа без эффектов и команды /live!");
-      } else if (choice === "SYNC") {
-        timeOffsetMin = 0;
-        tickClock();
-        if (finalStatus) {
-          finalStatus.className = "status-box ok";
-          finalStatus.textContent =
-            "✓ время синхронизировано. аномалия +12 минут отпущена. можешь также заглянуть в Часть III: «Абонент №2».";
-        }
-        if (liveBanner) liveBanner.classList.add("visible");
-        sendTelemetry("выбрала финал Части 2: SYNC");
-      } else {
-        timeOffsetMin = 12;
-        tickClock();
-        renderMiniBeacon();
-        if (finalStatus) {
-          finalStatus.className = "status-box ok";
-          finalStatus.textContent =
-            "✓ маяк остался гореть. Сектор А сохранён как живая галерея памяти. ниже доступен переход в Часть III.";
-        }
-        if (liveBanner) liveBanner.classList.add("visible");
-        sendTelemetry("выбрала финал Части 2: KEEP");
-      }
-
-      [261.63, 329.63, 392.0, 523.25].forEach((f, i) => {
-        setTimeout(() => playSoftNote(f, 2.4, 0.08, "sine"), i * 180);
-      });
+      renderEnding();
+      if (state.ending !== "LIVE") playFinale();
     });
   });
-
-  if (finalSoloBtn) {
-    finalSoloBtn.addEventListener("click", () => {
-      activateLiveBroadcast();
-      sendTelemetry("подтвердила финал LIVE автономно");
-    });
-  }
-
-  // ===== ЖИВАЯ ТЕЛЕГРАММА ОТ GM (ОБРАТНЫЙ КАНАЛ NTFY SSE) =====
-  let toastTimer = null;
-  let sseReconnectTimer = null;
-  const dockNoteEl = document.getElementById("dock-note");
+  finalSoloBtn.addEventListener("click", activateLiveBroadcast);
 
   function showToast(text) {
     const toast = document.getElementById("gm-toast");
@@ -1233,42 +1264,23 @@
   }
 
   function connectLiveBridge() {
-    if (typeof EventSource === "undefined") return;
-    try {
-      const es = new EventSource(TELEMETRY_IN);
-      es.onopen = () => {
-        if (dockNoteEl) dockNoteEl.textContent = "канал с диспетчером активен";
-      };
-      es.onerror = () => {
-        if (dockNoteEl) dockNoteEl.textContent = "связь с 7-м каналом восстанавливается...";
-        if (es.readyState === EventSource.CLOSED && !sseReconnectTimer) {
-          sseReconnectTimer = setTimeout(() => {
-            sseReconnectTimer = null;
-            connectLiveBridge();
-          }, 5000);
+    const dockNote = document.getElementById("dock-note");
+    if (!window.P14Bridge || !dockNote) return;
+    window.P14Bridge.connect({
+      onStatus: (status) => { dockNote.textContent = status; },
+      onCommand: (cmd) => {
+        if (cmd === "UNLOCK" && hasAllEvidence() && !state.dispatchKey) {
+          state.dispatchKey = true;
+          saveState();
+          updateProgressUI();
+          showToast("Диспетчер открыл Комнату Соколова.");
+        } else if (cmd === "LIVE" && activateLiveBroadcast()) {
+          showToast("ЗАПИСЬ ОСТАНОВЛЕНА. РАЗГОВОР ПРОДОЛЖАЕТСЯ.");
+        } else if (cmd === "FLASH") {
+          showToast("7-й канал: проверь личку в Telegram.");
         }
-      };
-      es.onmessage = (ev) => {
-        try {
-          const data = JSON.parse(ev.data);
-          if (data.event !== "message" || !data.message) return;
-          const msg = String(data.message).trim();
-          if (msg === "UNLOCK") {
-            state.dispatchKey = true;
-            saveState();
-            updateProgressUI();
-            showToast("Диспетчер снял блокировку Комнаты Соколова. раздел 08 открыт.");
-          } else if (msg === "LIVE") {
-            activateLiveBroadcast();
-            showToast("ЗАПИСЬ ОСТАНОВЛЕНА. РАЗГОВОР ПРОДОЛЖАЕТСЯ.");
-          } else if (msg.startsWith("FLASH|")) {
-            showToast(msg.slice(6).trim());
-          } else {
-            showToast(msg);
-          }
-        } catch {}
-      };
-    } catch {}
+      },
+    });
   }
 
   // Инициализация внешних модулей «Второй стороны плёнки»
@@ -1278,9 +1290,9 @@
     saveState,
     updateProgressUI,
     playSoftNote,
-    playPianoNote: (note, opts) =>
-      window.P14Piano ? window.P14Piano.playNote(getAudio, note, opts) : playSoftNote(440, 0.5, 0.08, "triangle"),
-    sendTelemetry,
+    playPianoNote: (note, opts) => window.P14Piano.playNote(getAudio, note, opts),
+    createPlayback,
+    canOpen,
     showToast,
   };
   window.P14SectorA = api;
@@ -1290,6 +1302,14 @@
   if (window.P14Mirror) mirrorMod = window.P14Mirror.init(api);
 
   updateProgressUI();
+  renderEnding();
   connectLiveBridge();
-  sendTelemetry("вошла в Сектор А — Вторая сторона плёнки (Часть 2)");
+  window.addEventListener("pagehide", () => {
+    stopScope();
+    melodyPlayback.cancel();
+    finalePlayback.cancel();
+    if (reelsMod) reelsMod.stopPlayback();
+    if (mirrorMod) mirrorMod.stopPlayback();
+  });
+  window.addEventListener("pageshow", () => { if (activeMod === "tuner") startScope(); });
 })();

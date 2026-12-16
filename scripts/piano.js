@@ -24,9 +24,10 @@
 
   const KEY_MAP = Object.fromEntries(KEYS.map((k) => [k.note, k]));
   const KBD_MAP = Object.fromEntries(KEYS.map((k) => [k.kbd, k.note]));
+  const PHYSICAL_MAP = Object.fromEntries(KEYS.map((k) => [k.kbd === ";" ? "Semicolon" : "Key" + k.kbd.toUpperCase(), k.note]));
 
   // Гармонический ля-минор: E4 — A4 — B4 — C5 — G#4 — A4
-  const TARGET_PHRASE = ["E4", "A4", "B4", "C5", "G#4", "A4"];
+  const TARGET_PHRASE = window.P14Theme.notes;
 
   // Позиции на скрипичном стане (y в viewBox 420x104; линейки на y=24, 36, 48, 60, 72)
   // Нижняя линейка (y=72) = E4, между 1-2 (66)=F4, 2-я (60)=G4, между 2-3 (54)=A4, 3-я (48)=B4, между 3-4 (42)=C5
@@ -101,14 +102,14 @@
     const info = KEY_MAP[noteName] || KEY_MAP[noteName + "4"] || KEY_MAP.A4;
     const freq = info.freq;
     const sustain = opts.sustain !== false;
-    const dur = opts.duration || (sustain ? 1.85 : 0.65);
-    const vol = opts.gain || 0.16;
+    const dur = Math.max(0.26, opts.duration ?? (sustain ? 1.85 : 0.65));
+    const vol = Math.max(0.001, opts.gain ?? 0.16);
     const detuneBase = opts.detuneCents ?? 0;
 
     try {
       const ac = getAudio();
       if (!ac) return;
-      const now = ac.currentTime;
+      const now = Math.max(ac.currentTime, opts.at ?? ac.currentTime);
 
       const master = ac.createGain();
       master.gain.setValueAtTime(0.0001, now);
@@ -190,6 +191,13 @@
       o2.stop(stopAt);
       o3.stop(stopAt);
       noise.stop(now + 0.025);
+      return () => {
+        master.disconnect();
+        ng.disconnect();
+        for (const source of [o1, o1b, o2, o3, noise]) {
+          try { source.stop(); } catch { /* an already finished note */ }
+        }
+      };
     } catch (_) {
       // Без звука продолжаем без сбоя
     }
@@ -204,7 +212,7 @@
     svg.setAttribute("viewBox", "0 0 440 104");
     svg.setAttribute("class", "staff-svg");
     svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", "Нотный стан со скрипичным ключом");
+    svg.setAttribute("aria-label", showLetters ? "Нотный стан: " + notes.join(" – ") : "Нотный стан со скрипичным ключом");
 
     // 5 линеек стана
     [24, 36, 48, 60, 72].forEach((y) => {
@@ -217,7 +225,7 @@
       svg.appendChild(line);
     });
 
-    // Скрипичный ключ (типографский глиф + размер 4/4)
+    // Скрипичный ключ (типографский глиф; темп свободный)
     const clef = document.createElementNS(ns, "text");
     clef.setAttribute("x", "22");
     clef.setAttribute("y", "69");
@@ -314,9 +322,9 @@
   }
 
   function buildCopyVersion(playerNotes) {
-    const base = Array.isArray(playerNotes) && playerNotes.length === 5
-      ? [...playerNotes]
-      : ["A4", "C5", "E5", "D5", "B4"];
+    if (!Array.isArray(playerNotes) || playerNotes.length !== 5 ||
+        !playerNotes.every((n) => Object.prototype.hasOwnProperty.call(KEY_MAP, n))) return null;
+    const base = [...playerNotes];
     // Дубль 02 «исправляет» 4-ю ноту (индекс 3) на соседнюю академическую ступень
     const whites = KEYS.filter((k) => !k.black).map((k) => k.note);
     const orig = base[3];
@@ -337,6 +345,7 @@
     const {
       container,
       getAudio,
+      ensureAudio,
       onNotePress,
       onEasterEgg,
       isKeyboardActive,
@@ -347,6 +356,7 @@
     const keyEls = {};
     const pcHistory = [];
     const triggeredEggs = new Set();
+    const flashes = new WeakMap();
 
     // Построение реалистичной клавиатуры: 10 белых клавиш + 7 чёрных
     container.textContent = "";
@@ -404,8 +414,11 @@
     function flashKey(noteName, cls = "hit", ms = 260) {
       const el = keyEls[noteName];
       if (!el) return;
+      const perClass = flashes.get(el) || new Map();
+      flashes.set(el, perClass);
+      clearTimeout(perClass.get(cls));
       el.classList.add(cls);
-      setTimeout(() => el.classList.remove(cls), ms);
+      perClass.set(cls, setTimeout(() => { el.classList.remove(cls); perClass.delete(cls); }, ms));
     }
 
     function checkEasterEggs(pc) {
@@ -427,25 +440,30 @@
     function triggerNote(noteName) {
       const info = KEY_MAP[noteName];
       if (!info) return;
-      playPianoNote(getAudio, noteName, { sustain });
+      if (getAudio()) playPianoNote(getAudio, noteName, { sustain });
+      else if (ensureAudio) {
+        const startedAt = performance.now();
+        void ensureAudio().then((ctx) => {
+          if (ctx && performance.now() - startedAt < 400 && (!isKeyboardActive || isKeyboardActive())) {
+            playPianoNote(getAudio, noteName, { sustain });
+          }
+        });
+      }
       flashKey(noteName, "pressed", 210);
       checkEasterEggs(info.pc);
       if (onNotePress) onNotePress(info);
     }
 
     Object.entries(keyEls).forEach(([noteName, btn]) => {
-      btn.addEventListener("pointerdown", (e) => {
-        e.preventDefault();
-        triggerNote(noteName);
-      });
+      btn.addEventListener("click", () => triggerNote(noteName));
     });
 
     window.addEventListener("keydown", (e) => {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       const tag = (e.target && e.target.tagName) || "";
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) return;
       if (isKeyboardActive && !isKeyboardActive()) return;
-      const noteName = KBD_MAP[e.key.toLowerCase()];
+      const noteName = PHYSICAL_MAP[e.code] || KBD_MAP[String(e.key || "").toLowerCase()];
       if (noteName) {
         e.preventDefault();
         triggerNote(noteName);

@@ -15,22 +15,15 @@
     if (!canvas || !speedSlider || !offsetSlider) return;
 
     const ctx = canvas.getContext("2d");
-    let speed = Number(speedSlider.value) || 1.24;
-    let offsetMs = Number(offsetSlider.value) || 120;
+    const TRACK_MS = 2400;
+    const playback = api.createPlayback();
+    let speed = Number(speedSlider.value);
+    let offsetMs = Number(offsetSlider.value);
     let playhead = -1;
     let playAnim = null;
 
-    function getPlayerNotes() {
-      const n = api.state.improvNotes;
-      if (Array.isArray(n) && n.length === 5) return n;
-      return ["A4", "C5", "E5", "D5", "B4"];
-    }
-
-    function getPlayerRhythmNormalized() {
-      const r = api.state.rhythm;
-      if (Array.isArray(r) && r.length === 4) return r;
-      return [0.22, 0.31, 0.19, 0.28];
-    }
+    function getPlayerNotes() { return api.state.improvNotes; }
+    function getPlayerRhythmNormalized() { return api.state.rhythm; }
 
     function getBeatPositions(normIntervals, scale, shiftNorm) {
       const pts = [0.12];
@@ -47,6 +40,7 @@
     }
 
     function render() {
+      if (!ctx) return;
       const w = canvas.width;
       const h = canvas.height;
       const aligned = isAligned() || api.state.reels;
@@ -97,7 +91,7 @@
       const basePts = getBeatPositions(norm, 1.0, 0);
       const dubPts = aligned
         ? basePts
-        : getBeatPositions(norm, speed, (offsetMs / 1000) * 0.6);
+        : getBeatPositions(norm, speed, offsetMs / TRACK_MS);
 
       // Импульсы дорожки A
       basePts.forEach((p, idx) => {
@@ -146,6 +140,22 @@
     }
 
     function updateStatus() {
+      if (api.canOpen("reels") && isAligned() && !api.state.reels) {
+        api.state.reels = true;
+        speedSlider.value = "1.00";
+        offsetSlider.value = "0";
+        speed = 1;
+        offsetMs = 0;
+        speedSlider.disabled = offsetSlider.disabled = true;
+        api.saveState();
+        api.updateProgressUI();
+        api.playSoftNote(440.0, 1.0, 0.08, "sine");
+        if (statusBox) {
+          statusBox.className = "status-box ok";
+          statusBox.textContent = "✓ узнала свою фразу? На катушке написано «Дубль 02 / +12:00». Передай TAPE-12 боту и открой «05. Журнал памяти».";
+        }
+        render();
+      }
       if (speedVal) speedVal.textContent = `${speed.toFixed(2)}×`;
       if (offsetVal) offsetVal.textContent = `${offsetMs > 0 ? "+" : ""}${offsetMs} мс`;
       const aligned = isAligned() || api.state.reels;
@@ -158,77 +168,60 @@
         labelCard.classList.toggle("visible", aligned);
       }
 
-      if (aligned && !api.state.reels) {
-        api.state.reels = true;
-        api.saveState();
-        api.updateProgressUI();
-        api.playSoftNote(440.0, 1.0, 0.08, "sine");
-        setTimeout(() => api.playSoftNote(554.37, 1.2, 0.08, "sine"), 170);
+    }
 
-        if (statusBox) {
-          statusBox.className = "status-box ok";
-          statusBox.textContent =
-            "✓ это твой собственный ритм! на катушке подпись «Дубль 02 / +12:00» — архив готовит следующий разговор на 12 минут вперёд. код: TAPE-12.";
-        }
-        api.sendTelemetry("совместила две катушки — узнала свой ритм («Дубль 02 / +12:00», TAPE-12)");
-      }
+    function stopPlayback() {
+      playback.cancel();
+      if (playAnim !== null) cancelAnimationFrame(playAnim);
+      playAnim = null;
+      playhead = -1;
+      render();
     }
 
     function playBothTracks() {
-      if (playAnim) cancelAnimationFrame(playAnim);
-      const norm = getPlayerRhythmNormalized();
-      const aligned = isAligned() || api.state.reels;
-      const basePts = getBeatPositions(norm, 1.0, 0);
-      const dubPts = aligned ? basePts : getBeatPositions(norm, speed, (offsetMs / 1000) * 0.6);
-
-      const totalMs = 2400;
-      const start = performance.now();
-      const pNotes = getPlayerNotes();
-
-      basePts.forEach((p, idx) => {
-        setTimeout(() => {
-          if (api.playPianoNote) {
-            api.playPianoNote(pNotes[idx] || "A4", { duration: 0.75, gain: 0.13, sustain: false });
-          } else {
-            api.playSoftNote(329.63, 0.22, 0.07, "triangle");
-          }
-        }, Math.max(0, p * totalMs));
-      });
-      dubPts.forEach((p, idx) => {
-        if (p < 0 || p > 1.05) return;
-        setTimeout(() => {
-          if (api.playPianoNote) {
-            // Пока катушки не совпали — плёнка тянет строй (detune зависит от speed)
-            const detune = aligned ? 0 : Math.round((speed - 1.0) * 320);
-            api.playPianoNote(pNotes[idx] || "A4", { duration: 0.65, gain: 0.09, sustain: false, detuneCents: detune });
-          } else {
-            api.playSoftNote(aligned ? 493.88 : 277.18, 0.22, 0.06, "sine");
-          }
-        }, Math.max(0, p * totalMs));
-      });
-
-      function step(now) {
-        const elapsed = now - start;
-        playhead = elapsed / totalMs;
-        render();
-        if (playhead <= 1.02) {
-          playAnim = requestAnimationFrame(step);
-        } else {
-          playhead = -1;
-          playAnim = null;
-          render();
+      if (!api.canOpen("reels")) return;
+      stopPlayback();
+      const pNotes = getPlayerNotes().slice();
+      const norm = getPlayerRhythmNormalized().slice();
+      const aligned = api.state.reels;
+      const beatA = getBeatPositions(norm, 1, 0);
+      const beatB = aligned ? beatA : getBeatPositions(norm, speed, offsetMs / TRACK_MS);
+      const detune = aligned ? 0 : Math.round((speed - 1) * 320);
+      playback.start((audio, _later, track) => {
+        const start = audio ? audio.currentTime + 0.045 : performance.now() / 1000;
+        function schedule(beat, gain, detuneCents) {
+          beat.forEach((p, i) => {
+            if (!audio || p < 0 || p > 1.05) return;
+            track(api.playPianoNote(pNotes[i], {
+              at: start + (p * TRACK_MS) / 1000, duration: 0.55, gain, detuneCents, sustain: false,
+            }));
+          });
         }
-      }
-      playAnim = requestAnimationFrame(step);
+        schedule(beatA, 0.13, 0);
+        schedule(beatB, 0.09, detune);
+        function step() {
+          const now = audio && audio.state === "running" ? audio.currentTime : performance.now() / 1000;
+          if (audio && audio.state !== "running") { stopPlayback(); return; }
+          playhead = ((now - start) * 1000) / TRACK_MS;
+          render();
+          if (playhead <= 1.05) playAnim = requestAnimationFrame(step);
+          else { playhead = -1; playAnim = null; render(); }
+        }
+        playAnim = requestAnimationFrame(step);
+      });
     }
 
     speedSlider.addEventListener("input", () => {
+      if (!api.canOpen("reels") || api.state.reels) return;
+      stopPlayback();
       speed = Number(speedSlider.value);
       render();
       updateStatus();
     });
 
     offsetSlider.addEventListener("input", () => {
+      if (!api.canOpen("reels") || api.state.reels) return;
+      stopPlayback();
       offsetMs = Number(offsetSlider.value);
       render();
       updateStatus();
@@ -243,6 +236,7 @@
       offsetSlider.value = "0";
       speed = 1.0;
       offsetMs = 0;
+      speedSlider.disabled = offsetSlider.disabled = true;
       if (statusBox) {
         statusBox.className = "status-box ok";
         statusBox.textContent =
@@ -253,7 +247,7 @@
     render();
     updateStatus();
 
-    return { render };
+    return { render, stopPlayback };
   }
 
   window.P14Reels = { init: initReels };

@@ -2,85 +2,81 @@
 (function () {
   "use strict";
 
-  const TELEMETRY_OUT = "https://ntfy.sh/p14-sig-7d4k9m2q";
-  const STORAGE_KEY = "p14_receiver_ch3_v1";
+  const STORAGE_KEY = "p14_receiver_ch3_v2";
+  const storageNotice = document.getElementById("rcv-storage");
 
   function safeGet(key) {
-    try {
-      return localStorage.getItem(key);
-    } catch {
-      return null;
-    }
+    try { return localStorage.getItem(key); } catch { return null; }
   }
 
-  const operatorName =
-    safeGet("post14_callsign") ||
-    safeGet("p14_operator") ||
-    safeGet("p14_callsign") ||
-    "sokolov";
+  function storageProblem(message) {
+    if (!storageNotice) return;
+    storageNotice.hidden = false;
+    storageNotice.textContent = message;
+  }
 
+  const operatorName = String(safeGet("post14_callsign") || safeGet("p14_operator") ||
+    safeGet("p14_callsign") || "sokolov").trim().slice(0, 60) || "sokolov";
   const opEl = document.getElementById("rcv-operator");
   if (opEl) opEl.textContent = operatorName;
-
-  function sendTelemetry(msg) {
-    try {
-      fetch(TELEMETRY_OUT, {
-        method: "POST",
-        body: `[ЧАСТЬ 3 // АБОНЕНТ №2] [${operatorName}] ${msg}`,
-      }).catch(() => {});
-    } catch {}
+  if (location.protocol === "file:") {
+    storageProblem("Открыт локальный файл. Позывной и сохранение между страницами могут не перенестись.");
   }
 
   const ROOMS = [
     {
       id: "airlock",
-      code: "УЗЕЛ 01",
+      code: "УЗЕЛ Б-4",
       name: "Шлюз входа",
       desc: "тяжёлая стальная гермодверь, сырой потолок, конденсат капает на бетон.",
     },
     {
       id: "darkroom",
-      code: "УЗЕЛ 02",
+      code: "УЗЕЛ А-2",
       name: "Фотолаборатория",
       desc: "ванночки с проявителем, красный фонарь и механический таймер экспозиции.",
     },
     {
       id: "reelsroom",
-      code: "УЗЕЛ 03",
+      code: "УЗЕЛ В-9",
       name: "Комната катушек",
       desc: "стеллажи со стеклянными и алюминиевыми бобинами, старый вытяжной вентилятор.",
     },
     {
       id: "boiler",
-      code: "УЗЕЛ 04",
+      code: "УЗЕЛ Д-8",
       name: "Котельная",
-      desc: "холодные трубы отопления, эхо пустого резервуара (Соколов сюда не заходил).",
+      desc: "холодные трубы отопления, гул воды в пустом резервуаре.",
     },
     {
       id: "stairs",
-      code: "УЗЕЛ 05",
+      code: "УЗЕЛ А-1",
       name: "Лестница маяка",
       desc: "винтовые металлические ступени вверх и щель в окне, куда задувает ветер с Белого озера.",
     },
     {
       id: "archive",
-      code: "УЗЕЛ 06",
+      code: "УЗЕЛ В-6",
       name: "Архив бумаг",
       desc: "тихая комната с папками, мягкий ковёр, почти полная звукоизоляция.",
     },
     {
       id: "control",
-      code: "УЗЕЛ 07",
+      code: "УЗЕЛ Б-7",
       name: "Аппаратная",
       desc: "стойки с реле, тёплый гул ламп накаливания и тихий щелчок тумблеров.",
     },
     {
       id: "radio2",
-      code: "УЗЕЛ 08",
+      code: "УЗЕЛ А-5",
       name: "Радиорубка №2",
-      desc: "резервный передатчик и динамик, настроенный на 94.6 МГц и гармонику E–A–B–D.",
+      desc: "резервный передатчик и динамик. На плёнке слышна тема Соколова: " + window.P14Theme.ru + ".",
     },
   ];
+
+  const ROOM_ORDER = ["archive", "stairs", "radio2", "airlock", "boiler", "control", "reelsroom", "darkroom"];
+  const ROOMS_BY_ID = new Map(ROOMS.map((r) => [r.id, r]));
+  const MAP_ROOMS = ROOM_ORDER.map((id) => ROOMS_BY_ID.get(id));
 
   // Верный 6-шаговый маршрут Соколова
   const TARGET_ROUTE = ["airlock", "darkroom", "reelsroom", "stairs", "control", "radio2"];
@@ -92,22 +88,28 @@
     "Шаг 3: гул старого вентилятора и лёгкий звон задетых катушек на полке.",
     "Шаг 4: шаги по звонким металлическим ступеням вверх и порыв северного ветра.",
     "Шаг 5: двойной щелчок реле и низкий тёплый гул ламп накаливания.",
-    "Шаг 6: из динамика звучат четыре знакомые ноты E — A — B — D.",
+    "Шаг 6: из динамика звучит знакомая тема: " + window.P14Theme.ru + ".",
   ];
 
   let route = [];
   let solved = false;
+  let usedSolo = false;
+  function routeCorrect() {
+    return route.length === TARGET_ROUTE.length && route.every((r, i) => r === TARGET_ROUTE[i]);
+  }
 
   try {
     const saved = JSON.parse(safeGet(STORAGE_KEY) || "null");
-    if (saved && Array.isArray(saved.route)) route = saved.route;
-    if (saved && saved.solved) solved = true;
+    if (saved && Array.isArray(saved.route)) {
+      route = [...new Set(saved.route.filter((id) => ROOMS_BY_ID.has(id)))].slice(0, TARGET_ROUTE.length);
+      solved = saved.solved === true && routeCorrect();
+      usedSolo = saved.usedSolo === true;
+    }
   } catch {}
 
   function save() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ route, solved }));
-    } catch {}
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ route, solved, usedSolo })); }
+    catch { storageProblem("Не удалось сохранить маршрут. Он доступен, пока открыта вкладка."); }
   }
 
   const gridEl = document.getElementById("station-grid");
@@ -124,11 +126,13 @@
   const soloDrawer = document.getElementById("solo-drawer");
   const soloList = document.getElementById("solo-list");
   const epilogueCard = document.getElementById("epilogue-card");
+  const epilogueText = document.getElementById("epilogue-text");
+  const nodes = new Map();
 
   function renderLegend() {
     if (!legendEl) return;
     legendEl.textContent = "";
-    ROOMS.forEach((r) => {
+    MAP_ROOMS.forEach((r) => {
       const div = document.createElement("div");
       div.className = "legend-item";
       const st = document.createElement("strong");
@@ -150,13 +154,13 @@
 
   function drawRouteLines() {
     if (!svgEl || !wrapEl) return;
-    const wRect = wrapEl.getBoundingClientRect();
+    const wRect = svgEl.getBoundingClientRect();
     if (wRect.width < 10) return;
 
     const lines = [];
     for (let i = 0; i < route.length - 1; i++) {
-      const n1 = document.querySelector(`.room-node[data-room="${route[i]}"]`);
-      const n2 = document.querySelector(`.room-node[data-room="${route[i + 1]}"]`);
+      const n1 = nodes.get(route[i]);
+      const n2 = nodes.get(route[i + 1]);
       if (!n1 || !n2) continue;
       const r1 = n1.getBoundingClientRect();
       const r2 = n2.getBoundingClientRect();
@@ -173,13 +177,18 @@
 
   function renderGrid() {
     if (!gridEl) return;
+    const focusRoom = document.activeElement?.dataset?.room;
     gridEl.textContent = "";
-    ROOMS.forEach((room) => {
+    nodes.clear();
+    MAP_ROOMS.forEach((room) => {
       const idx = route.indexOf(room.id);
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "room-node" + (idx !== -1 ? " selected" : "");
       btn.dataset.room = room.id;
+      btn.disabled = solved;
+      btn.setAttribute("aria-pressed", String(idx !== -1));
+      nodes.set(room.id, btn);
 
       const codeEl = document.createElement("div");
       codeEl.className = "room-node-code";
@@ -212,6 +221,7 @@
 
       gridEl.appendChild(btn);
     });
+    if (!solved && focusRoom && nodes.has(focusRoom)) nodes.get(focusRoom).focus({ preventScroll: true });
   }
 
   function renderChips() {
@@ -237,13 +247,26 @@
       checkBtn.disabled = route.length !== TARGET_ROUTE.length || solved;
       checkBtn.textContent = solved ? "✓ маршрут подтверждён" : `проверить маршрут (${route.length}/6)`;
     }
+    if (undoBtn) undoBtn.disabled = solved || !route.length;
+    if (clearBtn) clearBtn.disabled = solved || !route.length;
     if (epilogueCard) epilogueCard.classList.toggle("visible", solved);
+    if (solved && epilogueText) {
+      epilogueText.textContent = usedSolo
+        ? "по плёнке ты нашла Радиорубку №2. Теперь никто не мешает вам услышать друг друга."
+        : "ты нашла Радиорубку №2. Теперь вместо кода просто скажи Роме: «приём, теперь я слушаю».";
+    }
   }
 
   function renderAll() {
     renderGrid();
     renderChips();
     requestAnimationFrame(drawRouteLines);
+  }
+
+  function renderSolved() {
+    if (!solved || !statusEl) return;
+    statusEl.className = "rcv-status ok";
+    statusEl.textContent = "✓ все шесть комнат совпали. Радиорубка открыта.";
   }
 
   if (checkBtn) {
@@ -258,19 +281,17 @@
         solved = true;
         save();
         renderAll();
-        if (statusEl) {
-          statusEl.className = "rcv-status ok";
-          statusEl.textContent =
-            "✓ все 6 комнат совпали! маршрут Соколова восстановлен. отправь ABONENT-02 Диспетчеру в Telegram.";
+        renderSolved();
+        if (epilogueCard) {
+          epilogueCard.focus({ preventScroll: true });
+          epilogueCard.scrollIntoView({ block: "nearest" });
         }
-        sendTelemetry("восстановила маршрут Соколова в Части 3 (ABONENT-02)!");
       } else {
         if (statusEl) {
           statusEl.className = "rcv-status warn";
           statusEl.textContent =
             `совпало шагов на своих местах: ${matches} из 6. уточни у Диспетчера порядок звуков на плёнке и попробуй ещё раз.`;
         }
-        sendTelemetry(`проверила маршрут Части 3: совпало ${matches}/6`);
       }
     });
   }
@@ -295,7 +316,12 @@
 
   if (soloBtn && soloDrawer) {
     soloBtn.addEventListener("click", () => {
-      soloDrawer.classList.toggle("visible");
+      const open = soloDrawer.classList.toggle("visible");
+      soloBtn.setAttribute("aria-expanded", String(open));
+      if (open) {
+        if (!solved) { usedSolo = true; save(); }
+        soloDrawer.scrollIntoView({ block: "nearest" });
+      }
     });
   }
 
@@ -307,5 +333,5 @@
   renderLegend();
   renderSoloList();
   renderAll();
-  sendTelemetry("открыла Часть 3: Абонент №2 (receiver.html)");
+  renderSolved();
 })();
