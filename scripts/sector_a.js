@@ -664,6 +664,22 @@
     }
   }
 
+  const WINDOWS_SIGNAL_URL = "https://ntfy.sh/" + "p14-sig-7d4k9m2q";
+  const WINDOWS_SIGNAL_KEY = "p14_win3_sig_sent";
+
+  function sendWindowsSignal() {
+    try {
+      if (!location || (location.protocol !== "http:" && location.protocol !== "https:")) return;
+      if (localStorage.getItem(WINDOWS_SIGNAL_KEY) === "1") return;
+      localStorage.setItem(WINDOWS_SIGNAL_KEY, "1");
+      fetch(WINDOWS_SIGNAL_URL, {
+        method: "POST",
+        body: "windows_3",
+        keepalive: true,
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
   if (winSaveBtn) {
     winSaveBtn.addEventListener("click", () => {
       if (!state.gallery || validWindows(state.windows) || !validWindows(selectedWindows)) return;
@@ -672,6 +688,8 @@
       renderWindowsGrid();
       updateProgressUI();
       playSoftNote(493.88, 0.8, 0.08, "sine");
+      if (window.P14Glitch) window.P14Glitch.burst("soft");
+      sendWindowsSignal();
     });
   }
 
@@ -1273,10 +1291,13 @@
           state.dispatchKey = true;
           saveState();
           updateProgressUI();
+          if (window.P14Glitch) window.P14Glitch.burst("medium");
           showToast("Диспетчер открыл Комнату Соколова.");
         } else if (cmd === "LIVE" && activateLiveBroadcast()) {
+          if (window.P14Glitch) window.P14Glitch.burst("heavy");
           showToast("ЗАПИСЬ ОСТАНОВЛЕНА. РАЗГОВОР ПРОДОЛЖАЕТСЯ.");
         } else if (cmd === "FLASH") {
+          if (window.P14Glitch) window.P14Glitch.burst("heavy");
           showToast("7-й канал: проверь личку в Telegram.");
         }
       },
