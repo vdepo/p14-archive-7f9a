@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ПОСТ №14 // Часть III — Абонент №2</title>
+  <link rel="stylesheet" href="styles/receiver.css">
+</head>
+<body>
+  <header class="rcv-bar">
+    <div class="rcv-brand">
+      <div class="rcv-dot" id="rcv-dot"></div>
+      <div>
+        <div class="rcv-title">ПОСТ №14 // ЧАСТЬ III — АБОНЕНТ №2</div>
+        <div class="rcv-sub">смена ролей • у тебя карта станции, у Диспетчера — звуки комнат</div>
+      </div>
+    </div>
+    <div class="rcv-controls">
+      <div class="rcv-pill">оператор: <strong id="rcv-operator">sokolov</strong></div>
+      <div class="rcv-pill">шаги: <strong id="rcv-step-count">0/6</strong></div>
+      <a class="rcv-pill rcv-link" href="sector_a.html">← в Сектор А</a>
+    </div>
+  </header>
+
+  <main class="rcv-main">
+    <section class="rcv-panel rcv-map-panel">
+      <div class="rcv-kicker">интерактивная схема • нижний ярус Поста №14</div>
+      <h1>Восстанови маршрут Соколова</h1>
+      <p class="rcv-lead">
+        в этот раз роли поменялись: схема станции есть только у тебя, а плёнка со звуками комнат — только у Диспетчера в Telegram.
+        спроси у него, что слышно на диктофоне Соколова на каждом шаге (1 → 6), и проложи маршрут по комнатам ниже.
+      </p>
+
+      <div class="map-wrap" id="station-map-wrap">
+        <svg class="map-svg" id="station-map-svg" aria-hidden="true"></svg>
+        <div class="station-grid" id="station-grid"></div>
+      </div>
+
+      <div class="route-strip">
+        <div class="route-label">текущий маршрут (6 комнат по порядку):</div>
+        <div class="route-chips" id="route-chips">
+          <span class="route-empty">кликни на первую комнату на схеме...</span>
+        </div>
+      </div>
+
+      <div class="rcv-actions">
+        <button class="rcv-btn rcv-btn-primary" id="route-check-btn" type="button" disabled>проверить маршрут (0/6)</button>
+        <button class="rcv-btn" id="route-undo-btn" type="button">← шаг назад</button>
+        <button class="rcv-btn" id="route-clear-btn" type="button">сбросить</button>
+        <button class="rcv-btn rcv-btn-ghost" id="solo-notes-toggle" type="button">если Диспетчер оффлайн</button>
+      </div>
+
+      <div class="rcv-status" id="rcv-status">
+        свяжись с Диспетчером в Telegram и попроси описать звуки на плёнке Соколова шаг за шагом.
+      </div>
+    </section>
+
+    <aside class="rcv-panel rcv-side-panel">
+      <div class="rcv-kicker">справочник комнат</div>
+      <h2>Акустические приметы узлов</h2>
+      <p class="rcv-side-note">
+        описание архитектуры каждой комнаты — используй его, чтобы сопоставить схему со словами Диспетчера.
+      </p>
+      <div class="room-legend" id="room-legend"></div>
+
+      <div class="solo-drawer" id="solo-drawer">
+        <div class="rcv-kicker" style="color:var(--teal);">резервная расшифровка фонограммы</div>
+        <p class="rcv-side-note">на случай прохождения без ведущего — краткие заметки по 6 отрезкам плёнки:</p>
+        <ol class="solo-list" id="solo-list"></ol>
+      </div>
+
+      <div class="epilogue-card" id="epilogue-card">
+        <div class="rcv-kicker" style="color:var(--teal);">АБОНЕНТ №2 НА СВЯЗИ</div>
+        <h3>Маршрут Соколова восстановлен</h3>
+        <p>
+          ты прошла весь путь от старого шлюза до Радиорубки №2 — и впервые за всё время сделала это не в одиночку,
+          а в живом разговоре. архив больше не нужен, чтобы держать связь.
+        </p>
+        <div class="epilogue-code">ФИНАЛЬНЫЙ МАРКЕР: ABONENT-02</div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="scripts/receiver.js"></script>
+</body>
+</html>

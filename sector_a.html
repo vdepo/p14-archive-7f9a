@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>АРХИВ-89 // Сектор А — Карельский фонд акустической реставрации</title>
+  <title>АРХИВ-89 // Сектор А — Вторая сторона плёнки</title>
   <link rel="stylesheet" href="styles/sector_a.css">
 </head>
 <body>
   <!--
-    [SECTOR A // 1989-2026]
+    [SECTOR A // 1989-2026 // ВТОРАЯ СТОРОНА ПЛЁНКИ]
     если ты заглянула в исходник — значит, инстинкт исследователя всё ещё с тобой.
-    не бойся этого места. оно не пугает. оно просто помнит.
+    не бойся этого места. оно не пугает. оно просто пытается тебя запомнить.
   -->
 
   <header class="os-bar">
@@ -18,13 +18,13 @@
       <div class="os-dot" id="os-dot" title="Статус 7-го канала"></div>
       <div>
         <div class="os-title">АРХИВ-89 // СЕКТОР А</div>
-        <div class="os-sub">карельский фонд акустической реставрации • рабочая станция</div>
+        <div class="os-sub">вторая сторона плёнки • рабочая станция</div>
       </div>
     </div>
 
     <div class="os-controls">
       <button class="pill pill-btn" id="ambient-toggle" type="button">♪ эмбиент: выкл</button>
-      <div class="pill">улики: <strong id="progress-count">0/4</strong></div>
+      <div class="pill">улики: <strong id="progress-count">0/6</strong></div>
       <div class="pill" title="Смещение часов Поста №14">
         время: <span class="clock-anomaly" id="os-clock">--:--</span>
       </div>
@@ -42,7 +42,7 @@
         <button class="dock-item active" data-mod="gallery" type="button">
           <div class="dock-item-left">
             <span class="dock-item-title">01. Реставратор</span>
-            <span class="dock-item-sub">полотно #1989-А</span>
+            <span class="dock-item-sub">полотно #1989-А + окна</span>
           </div>
           <span class="dock-badge" id="badge-gallery">новая</span>
         </button>
@@ -50,31 +50,55 @@
         <button class="dock-item" data-mod="tuner" type="button">
           <div class="dock-item-left">
             <span class="dock-item-title">02. Тюнер частот</span>
-            <span class="dock-item-sub">88.0 – 108.0 МГц</span>
+            <span class="dock-item-sub">94.6 МГц + твой ритм</span>
           </div>
           <span class="dock-badge" id="badge-tuner">ждёт</span>
         </button>
 
+        <button class="dock-item" data-mod="negative" type="button">
+          <div class="dock-item-left">
+            <span class="dock-item-title">03. Обратная экспозиция</span>
+            <span class="dock-item-sub">два негатива 1989</span>
+          </div>
+          <span class="dock-badge" id="badge-negative">ждёт</span>
+        </button>
+
+        <button class="dock-item" data-mod="reels" type="button">
+          <div class="dock-item-left">
+            <span class="dock-item-title">04. Две катушки</span>
+            <span class="dock-item-sub">дубль 02 / +12:00</span>
+          </div>
+          <span class="dock-badge" id="badge-reels">ждёт</span>
+        </button>
+
         <button class="dock-item" data-mod="journal" type="button">
           <div class="dock-item-left">
-            <span class="dock-item-title">03. Журнал памяти</span>
-            <span class="dock-item-sub">аномалия +12 мин</span>
+            <span class="dock-item-title">05. Журнал памяти</span>
+            <span class="dock-item-sub">хронология 1989→сегодня</span>
           </div>
           <span class="dock-badge" id="badge-journal">ждёт</span>
         </button>
 
+        <button class="dock-item" data-mod="mirror" type="button">
+          <div class="dock-item-left">
+            <span class="dock-item-title">06. Чужой стол</span>
+            <span class="dock-item-sub">сессия Дубля 02</span>
+          </div>
+          <span class="dock-badge" id="badge-mirror">ждёт</span>
+        </button>
+
         <button class="dock-item" data-mod="board" type="button">
           <div class="dock-item-left">
-            <span class="dock-item-title">04. Доска нитей</span>
+            <span class="dock-item-title">07. Доска нитей</span>
             <span class="dock-item-sub">карта связей</span>
           </div>
-          <span class="dock-badge" id="badge-board">0/4</span>
+          <span class="dock-badge" id="badge-board">0/6</span>
         </button>
 
         <button class="dock-item locked" data-mod="final" id="dock-final" type="button">
           <div class="dock-item-left">
-            <span class="dock-item-title">05. Комната Соколова</span>
-            <span class="dock-item-sub">финальный экспонат</span>
+            <span class="dock-item-title">08. Комната Соколова</span>
+            <span class="dock-item-sub">прямой эфир</span>
           </div>
           <span class="dock-badge" id="badge-final">закрыто</span>
         </button>
@@ -92,7 +116,7 @@
         <div class="win-path" id="win-path">/sector_a/01_restorer.app</div>
       </div>
 
-      <!-- МОДУЛЬ 1: РЕСТАВРАТОР КАРТИНЫ -->
+      <!-- МОДУЛЬ 1: РЕСТАВРАТОР КАРТИНЫ + КАЛИБРОВКА ОКОН -->
       <div class="module-view active" id="mod-gallery">
         <div class="mod-head">
           <div class="mod-kicker">экспонат #011 • фототелеграф 1989</div>
@@ -126,16 +150,36 @@
         <div class="status-box" id="gallery-status">
           подсказка: попробуй УФ-фонарик в области башни и озера — там спрятан и код, и частота для тюнера.
         </div>
+
+        <!-- КАЛИБРОВКА ОКОН (открывается после KADR-011) -->
+        <div class="calib-card" id="windows-calib-card">
+          <div class="calib-head">
+            <div>
+              <div class="mod-kicker">калибровка оператора • шаг 1</div>
+              <h3>Зажги любые три окна маяка</h3>
+            </div>
+            <span class="pill" id="windows-count-pill">выбрано: 0/3</span>
+          </div>
+          <p class="calib-desc">
+            система просит оставить личную световую метку на фасаде Поста №14. выбери любые три окна из девяти —
+            архив запомнит твой выбор как калибровку.
+          </p>
+          <div class="windows-grid" id="windows-grid" role="group" aria-label="Сетка окон 3 на 3"></div>
+          <div class="code-row" style="margin-top:12px;">
+            <button class="btn btn-teal" id="windows-save-btn" type="button" disabled>зафиксировать 3 окна</button>
+            <span class="calib-note" id="windows-status-note">выбери ровно три окна</span>
+          </div>
+        </div>
       </div>
 
-      <!-- МОДУЛЬ 2: АКУСТИЧЕСКИЙ ТЮНЕР -->
+      <!-- МОДУЛЬ 2: АКУСТИЧЕСКИЙ ТЮНЕР + КАЛИБРОВКА РИТМА -->
       <div class="module-view" id="mod-tuner">
         <div class="mod-head">
           <div class="mod-kicker">модуль #02 • аналоговый эфир</div>
           <h2>Акустический тюнер и синтезатор</h2>
           <p>
             настрой приёмник на частоту, найденную под слоем краски. когда волна выровняется,
-            прослушай мягкий 4-нотный сигнал и повтори его на клавишах ниже.
+            прослушай мягкий 4-нотный сигнал (клавиши подсвечиваются визуально, даже без звука) и повтори его.
           </p>
         </div>
 
@@ -171,14 +215,134 @@
         </div>
 
         <div class="status-box" id="tuner-status">
-          крути ползунок частоты. если звук не слышен — нажми «прослушать» или любую клавишу, браузер активирует аудио.
+          крути ползунок частоты. если звук выключен — следи за подсветкой клавиш при нажатии «▶ прослушать перехват».
+        </div>
+
+        <!-- КАЛИБРОВКА РИТМА (открывается после EABD) -->
+        <div class="calib-card" id="rhythm-calib-card">
+          <div class="calib-head">
+            <div>
+              <div class="mod-kicker">калибровка оператора • шаг 2</div>
+              <h3>Отбей 5 ударов в своём ритме</h3>
+            </div>
+            <span class="pill" id="rhythm-count-pill">ударов: 0/5</span>
+          </div>
+          <p class="calib-desc">
+            чтобы отличить живого оператора от шума линии, нажми кнопку ниже 5 раз в любом удобном тебе ритме
+            (с любыми паузами — не обязательно ровно).
+          </p>
+          <div class="rhythm-dots" id="rhythm-dots">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <div class="code-row" style="margin-top:12px;">
+            <button class="btn btn-primary" id="rhythm-tap-btn" type="button">● стукнуть (удар)</button>
+            <button class="btn" id="rhythm-reset-btn" type="button">сбросить</button>
+            <span class="calib-note" id="rhythm-status-note">нажми 5 раз в своём темпе</span>
+          </div>
         </div>
       </div>
 
-      <!-- МОДУЛЬ 3: ЖУРНАЛ ПАМЯТИ -->
+      <!-- МОДУЛЬ 3: ОБРАТНАЯ ЭКСПОЗИЦИЯ (scripts/negative.js) -->
+      <div class="module-view" id="mod-negative">
+        <div class="mod-head">
+          <div class="mod-kicker">модуль #03 • вторая сторона плёнки</div>
+          <h2>Обратная экспозиция: негатив 1989 года</h2>
+          <p>
+            в подвале фонда нашли два разорванных фотонегатива Поста №14. совмести их по береговой линии и силуэту маяка —
+            когда контуры совпадут, снимок проявится.
+          </p>
+        </div>
+
+        <div class="tuner-box">
+          <div class="tuner-display">
+            <span class="pill" id="neg-align-pill">сдвиг: +68px • наклон: -6.0°</span>
+            <button class="btn btn-teal" id="neg-flip-btn" type="button" disabled>перевернуть снимок (оборот)</button>
+          </div>
+
+          <div class="canvas-stage" style="cursor:default;">
+            <canvas id="negative-canvas" width="760" height="360"></canvas>
+          </div>
+
+          <div class="dual-sliders">
+            <label class="slider-block">
+              <span>горизонтальный сдвиг негатива</span>
+              <input class="freq-slider" id="neg-shift-slider" type="range" min="-90" max="90" step="1" value="68">
+            </label>
+            <label class="slider-block">
+              <span>угол наклона плёнки</span>
+              <input class="freq-slider" id="neg-tilt-slider" type="range" min="-10" max="10" step="0.2" value="-6">
+            </label>
+          </div>
+
+          <div class="photo-back-card" id="neg-back-card">
+            <div class="paper-meta">
+              <span>оборот фотокарточки • архив №1989-Б</span>
+              <span>штамп проявлен</span>
+            </div>
+            <p class="photo-back-quote">«Второй оператор вышел на связь»</p>
+            <p class="photo-back-sub">код проявки: <strong>DUBL-02</strong> — отправь его в Telegram-бот Диспетчеру.</p>
+          </div>
+        </div>
+
+        <div class="status-box" id="negative-status">
+          совмести береговую линию и силуэт маяка двумя ползунками, чтобы проявить снимок 1989 года.
+        </div>
+      </div>
+
+      <!-- МОДУЛЬ 4: ДВЕ КАТУШКИ (scripts/reels.js) -->
+      <div class="module-view" id="mod-reels">
+        <div class="mod-head">
+          <div class="mod-kicker">модуль #04 • магнитная лента</div>
+          <h2>Две катушки: кто записал вторую дорожку?</h2>
+          <p>
+            на верхней дорожке — твой калибровочный ритм. на нижней — неизвестная катушка из сейфа Соколова.
+            подгони скорость и сдвиг так, чтобы вертикальные метки на обеих дорожках совпали.
+          </p>
+        </div>
+
+        <div class="tuner-box">
+          <div class="tuner-display">
+            <div class="pill" id="reels-align-pill">дорожки расходятся</div>
+            <button class="btn btn-teal" id="reels-play-btn" type="button">▶ прослушать обе дорожки</button>
+          </div>
+
+          <div class="canvas-stage" style="cursor:default;">
+            <canvas id="reels-canvas" width="760" height="220"></canvas>
+          </div>
+
+          <div class="dual-sliders">
+            <label class="slider-block">
+              <span>скорость катушки B: <strong id="reels-speed-val">1.24×</strong></span>
+              <input class="freq-slider" id="reels-speed-slider" type="range" min="0.72" max="1.36" step="0.02" value="1.24">
+            </label>
+            <label class="slider-block">
+              <span>сдвиг дорожки B: <strong id="reels-offset-val">+120 мс</strong></span>
+              <input class="freq-slider" id="reels-offset-slider" type="range" min="-200" max="200" step="5" value="120">
+            </label>
+          </div>
+
+          <div class="photo-back-card" id="reels-label-card">
+            <div class="paper-meta">
+              <span>этикетка на катушке B</span>
+              <span>синхронизация +12:00</span>
+            </div>
+            <p class="photo-back-quote">«Дубль 02 / +12:00»</p>
+            <p class="photo-back-sub">
+              архив не просто хранит прошлое — он заранее готовит копию следующего разговора на 12 минут вперёд.
+              код ленты: <strong>TAPE-12</strong>.
+            </p>
+          </div>
+        </div>
+
+        <div class="status-box" id="reels-status">
+          совмести оранжевые метки нижней дорожки с бирюзовыми метками верхней. кнопка ▶ подсвечивает удары визуально и звуком.
+        </div>
+      </div>
+
+      <!-- МОДУЛЬ 5: ЖУРНАЛ ПАМЯТИ -->
       <div class="module-view" id="mod-journal">
         <div class="mod-head">
-          <div class="mod-kicker">модуль #03 • архив, который помнит</div>
+          <div class="mod-kicker">модуль #05 • архив, который помнит</div>
           <h2>Журнал наблюдений (дело «Зеркало»)</h2>
           <p>
             страницы журнала перемешались при консервации, но последняя запись обновляется сама —
@@ -209,14 +373,46 @@
         </div>
       </div>
 
-      <!-- МОДУЛЬ 4: ДОСКА НИТЕЙ -->
+      <!-- МОДУЛЬ 6: ЧУЖОЙ РАБОЧИЙ СТОЛ (scripts/mirror.js) -->
+      <div class="module-view" id="mod-mirror">
+        <div class="mod-head">
+          <div class="mod-kicker">модуль #06 • перехват сессии «Дубль 02»</div>
+          <h2>Чужой рабочий стол: найди расхождение</h2>
+          <p>
+            архив принял тебя за нового оператора и уже собрал твою копию. она повторяет твои действия почти идеально —
+            именно в этом её ошибка. выбери карточку, где копия выдала себя.
+          </p>
+        </div>
+
+        <div class="mirror-compare-grid" id="mirror-compare-grid"></div>
+
+        <div class="paper-sheet sokolov-note" id="sokolov-improv-note">
+          <div class="paper-meta">
+            <span>личная записка И. П. Соколова • найдено под крышкой магнитофона</span>
+            <span>код: IMP-89</span>
+          </div>
+          <p style="margin:0 0 8px; font-size:17px;">
+            «Я пытался сохранить разговор с человеком, которого больше не мог услышать. Архив воссоздал её голос,
+            но я понял, что это не она, когда она впервые за двадцать лет сыграла всё правильно.»
+          </p>
+          <p style="margin:0; font-size:12.5px; font-family:var(--font-mono); color:#6b5f4d;">
+            расхождение перенесено на Доску нитей. теперь архив нельзя обмануть повторением — только неожиданным живым вопросом.
+          </p>
+        </div>
+
+        <div class="status-box" id="mirror-status">
+          сравни три параметра своей сессии и сессии «Дубля 02». кликни по строке, где копия стала неестественно точной.
+        </div>
+      </div>
+
+      <!-- МОДУЛЬ 7: ДОСКА НИТЕЙ -->
       <div class="module-view" id="mod-board">
         <div class="mod-head">
-          <div class="mod-kicker">модуль #04 • карта расследования</div>
+          <div class="mod-kicker">модуль #07 • карта расследования</div>
           <h2>Доска нитей и ключ Диспетчера</h2>
           <p>
-            все три находки Сектора А сходятся в одной точке. отправь их в Telegram-бот
-            <code>@post14_dispatch_bot</code> — Диспетчер сверит ленту и пришлёт четвёртое слово-ключ.
+            все нити Сектора А сходятся в одной точке. отправь найденные коды в Telegram-бот
+            <code>@post14_dispatch_bot</code> — Диспетчер сверит ленту и пришлёт слово-ключ.
           </p>
         </div>
 
@@ -225,26 +421,38 @@
           <div class="board-grid">
             <div class="clue-card" id="clue-1">
               <div class="clue-title"><span class="clue-pin"></span>I. Скрытый слой полотна</div>
-              <div class="clue-body">под верхним слоем краски спрятан штамп аномалии и настройка для приёмника.</div>
+              <div class="clue-body">под верхним слоем краски спрятан штамп аномалии и частота 94.6 МГц.</div>
               <div class="clue-code" id="clue-1-code">статус: не найдено</div>
             </div>
 
             <div class="clue-card" id="clue-2">
               <div class="clue-title"><span class="clue-pin"></span>II. Гармоника эфира</div>
-              <div class="clue-body">четыре ноты на нужной частоте, которыми Соколов подписывал личные записи.</div>
+              <div class="clue-body">четыре ноты на нужной частоте и личный ритм оператора.</div>
               <div class="clue-code" id="clue-2-code">статус: не найдено</div>
             </div>
 
             <div class="clue-card" id="clue-3">
-              <div class="clue-title"><span class="clue-pin"></span>III. Хронология памяти</div>
-              <div class="clue-body">архив не ловушка — он хранит связь между 1989 годом и сегодняшним днём.</div>
+              <div class="clue-title"><span class="clue-pin"></span>III. Вторая сторона плёнки</div>
+              <div class="clue-body">негатив 1989 года с твоими окнами и катушка «Дубль 02 / +12:00».</div>
               <div class="clue-code" id="clue-3-code">статус: не найдено</div>
             </div>
 
             <div class="clue-card" id="clue-4">
-              <div class="clue-title"><span class="clue-pin"></span>IV. Подтверждение 7-го канала</div>
-              <div class="clue-body">слово-ключ, которое Диспетчер выдаст в Telegram после всех трёх находок.</div>
-              <div class="clue-code" id="clue-4-code">статус: ждёт ключа</div>
+              <div class="clue-title"><span class="clue-pin"></span>IV. Хронология памяти</div>
+              <div class="clue-body">архив хранит связь между 1989 годом и сегодняшним днём.</div>
+              <div class="clue-code" id="clue-4-code">статус: не найдено</div>
+            </div>
+
+            <div class="clue-card" id="clue-5">
+              <div class="clue-title"><span class="clue-pin"></span>V. Расхождение копии</div>
+              <div class="clue-body">копия не ошибается и не импровизирует — записка Соколова.</div>
+              <div class="clue-code" id="clue-5-code">статус: не найдено</div>
+            </div>
+
+            <div class="clue-card" id="clue-6">
+              <div class="clue-title"><span class="clue-pin"></span>VI. Подтверждение 7-го канала</div>
+              <div class="clue-body">слово-ключ Диспетчера из Telegram (или резервный протокол без ведущего).</div>
+              <div class="clue-code" id="clue-6-code">статус: ждёт ключа</div>
             </div>
           </div>
         </div>
@@ -252,48 +460,74 @@
         <div class="code-row">
           <input class="code-input" id="dispatch-key-input" type="text" placeholder="введи ключ Диспетчера из Telegram">
           <button class="btn btn-primary" id="dispatch-key-submit" type="button">открыть Комнату Соколова</button>
+          <button class="btn" id="solo-unlock-btn" type="button" style="display:none;">резервный протокол (без ведущего)</button>
         </div>
         <div class="status-box" id="board-status">
-          отправляй найденные коды в Telegram-бот — там будут голосовые и финальный ключ от Комнаты Соколова.
+          собери улики на доске и отправь коды в Telegram-бот — там будут голосовые и ключ от Комнаты Соколова.
         </div>
       </div>
 
-      <!-- МОДУЛЬ 5: ФИНАЛЬНЫЙ ЭКСПОНАТ -->
+      <!-- МОДУЛЬ 8: ФИНАЛЬНЫЙ ЭКСПОНАТ -->
       <div class="module-view" id="mod-final">
         <div class="mod-head">
           <div class="mod-kicker">финал сектора а • экспонат №000</div>
           <h2>Комната Соколова: свет без помех</h2>
           <p>
-            все четыре нити соединились. ты видишь то, ради чего на самом деле работал Пост №14:
-            не для страха, а чтобы сохранить один тихий северный вечер, который кто-то боялся забыть.
+            теперь ты знаешь правду о Посте №14: архив не хотел никого пугать. он просто пытался удержать голос,
+            но забыл, что живой разговор состоит из непредсказуемости.
           </p>
         </div>
 
         <div class="exhibit-card">
-          <p style="margin:0 0 10px; font-family:var(--font-serif); font-size:17px;">
-            «если ты дошла до этой комнаты, <strong id="final-op-name">sokolov</strong>, значит,
-            сигнал наконец перестал отражаться в пустоту. часы на Посту №14 спешили на двенадцать минут
-            лишь потому, что мы всегда ждали кого-то из будущего.»
-          </p>
-          <p style="margin:0; font-size:13px; color:var(--text-muted); font-family:var(--font-mono);">
-            — запись И. П. Соколова, восстановлена полностью • выбери, как завершить цикл:
-          </p>
+          <div class="final-lighthouse-wrap">
+            <div class="final-quote-col">
+              <p style="margin:0 0 10px; font-family:var(--font-serif); font-size:17px;">
+                «если ты дошла до этой комнаты, <strong id="final-op-name">sokolov</strong>, значит,
+                сигнал наконец перестал отражаться в пустоту. копия всегда отвечает правильно —
+                но только живой человек может ответить неожиданно.»
+              </p>
+              <p style="margin:0; font-size:13px; color:var(--text-muted); font-family:var(--font-mono);">
+                — И. П. Соколов, 1989 • выбери, как завершить цикл:
+              </p>
+            </div>
+            <div class="mini-beacon" id="final-mini-beacon" title="Фасад маяка Поста №14"></div>
+          </div>
         </div>
 
-        <div class="ending-choices">
+        <div class="ending-choices ending-choices-3">
           <button class="ending-btn" data-ending="KEEP" type="button">
             <h3>I. Оставить маяк гореть</h3>
-            <p>сохранить Сектор А как живую галерею памяти. сигнал останется в эфире мягким тёплым аккордом.</p>
+            <p>сохранить Сектор А как живую галерею памяти. сигнал останется в эфире мягким аккордом.</p>
           </button>
 
           <button class="ending-btn" data-ending="SYNC" type="button">
             <h3>II. Синхронизировать время</h3>
             <p>отпустить аномалию +12 минут и вернуть часы Поста №14 в настоящее. архив закроется спокойно.</p>
           </button>
+
+          <button class="ending-btn ending-btn-live" data-ending="LIVE" type="button">
+            <h3>III. Прямой эфир</h3>
+            <p>остановить запись копии, но оставить канал открытым. задай Диспетчеру в Telegram любой неожиданный вопрос.</p>
+          </button>
+        </div>
+
+        <div class="live-banner" id="live-banner">
+          <div class="live-banner-kicker">7-Й КАНАЛ • ЧИСТАЯ ЛИНИЯ БЕЗ ПОМЕХ</div>
+          <div class="live-banner-title">ЗАПИСЬ ОСТАНОВЛЕНА. РАЗГОВОР ПРОДОЛЖАЕТСЯ</div>
+          <p class="live-banner-sub">
+            часы Поста №14 больше не спешат на 12 минут. на маяке горят твои три окна.
+          </p>
+          <div class="code-row" style="margin-top:12px;">
+            <a class="btn btn-teal" href="receiver.html">перейти к Части III: «Абонент №2» →</a>
+          </div>
         </div>
 
         <div class="status-box" id="final-status" style="margin-top:16px;">
-          выбери концовку выше — Диспетчер получит твой выбор и сможет выйти в прямой эфир без помех.
+          выбери концовку выше — Диспетчер получит твой выбор и сможет выйти в прямой эфир без радиоэффектов.
+        </div>
+
+        <div class="code-row" id="final-solo-wrap" style="display:none; margin-top:10px;">
+          <button class="btn btn-teal" id="final-solo-confirm" type="button">подтвердить прямой эфир (автономно)</button>
         </div>
       </div>
     </section>
@@ -308,6 +542,9 @@
     <div class="gm-toast-body" id="gm-toast-body"></div>
   </div>
 
+  <script src="scripts/negative.js"></script>
+  <script src="scripts/reels.js"></script>
+  <script src="scripts/mirror.js"></script>
   <script src="scripts/sector_a.js"></script>
 </body>
 </html>

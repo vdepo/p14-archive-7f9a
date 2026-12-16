@@ -1,10 +1,10 @@
-/* Сектор А — Пост №14 (Часть 2): Faux-OS, реставратор, тюнер, журнал памяти, двусторонний ntfy */
+/* Сектор А — Пост №14 (Часть 2: «Вторая сторона плёнки») */
 (function () {
   "use strict";
 
   const TELEMETRY_OUT = "https://ntfy.sh/p14-sig-7d4k9m2q";
   const TELEMETRY_IN = "https://ntfy.sh/p14-cmd-7d4k9m2q/sse";
-  const STORAGE_KEY = "p14_sector_a_v1";
+  const STORAGE_KEY = "p14_sector_a_v2";
 
   function safeGetStorage(key) {
     try {
@@ -27,16 +27,19 @@
     safeGetStorage("p14_callsign") ||
     "sokolov";
 
-  const state = loadState();
-  let timeOffsetMin = state.ending === "SYNC" ? 0 : 12;
-
   function defaultState() {
     return {
       gallery: false,
+      windows: [], // 3 индекса 0..8
       tuner: false,
+      rhythm: [], // 4 нормированных интервала
+      negative: false,
+      reels: false,
       journal: false,
+      mirror: false,
       dispatchKey: false,
       ending: null,
+      liveConfirmed: false,
       journalVisits: 0,
       visitedMods: ["gallery"],
       startedAt: Date.now(),
@@ -45,13 +48,16 @@
 
   function loadState() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("p14_sector_a_v1");
       if (!raw) return defaultState();
       return Object.assign(defaultState(), JSON.parse(raw));
     } catch {
       return defaultState();
     }
   }
+
+  const state = loadState();
+  let timeOffsetMin = state.ending === "SYNC" || state.liveConfirmed ? 0 : 12;
 
   function saveState() {
     try {
@@ -94,7 +100,7 @@
   tickClock();
   setInterval(tickClock, 1000);
 
-  // ===== МЯГКИЙ WEB AUDIO (C418-СТИЛЬ + ТЮНЕР + СИНТЕЗАТОР) =====
+  // ===== МЯГКИЙ WEB AUDIO =====
   let audioCtx = null;
   let ambientOn = false;
   let ambientTimer = null;
@@ -134,7 +140,7 @@
       filter.frequency.setValueAtTime(1400, now);
 
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(volume, now + 0.06);
+      gain.gain.exponentialRampToValueAtTime(volume, now + 0.04);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
       const g2 = ctx.createGain();
@@ -154,10 +160,10 @@
   }
 
   const AMBIENT_CHORDS = [
-    [220.0, 261.63, 329.63, 392.0], // Am7
-    [174.61, 220.0, 261.63, 329.63], // Fmaj7
-    [196.0, 246.94, 293.66, 392.0], // G6
-    [261.63, 329.63, 392.0, 493.88], // Cmaj7
+    [220.0, 261.63, 329.63, 392.0],
+    [174.61, 220.0, 261.63, 329.63],
+    [196.0, 246.94, 293.66, 392.0],
+    [261.63, 329.63, 392.0, 493.88],
   ];
   let chordIdx = 0;
 
@@ -191,13 +197,19 @@
   const MOD_PATHS = {
     gallery: "/sector_a/01_restorer.app",
     tuner: "/sector_a/02_tuner_946.app",
-    journal: "/sector_a/03_memory_log.txt",
-    board: "/sector_a/04_threads_board.map",
-    final: "/sector_a/05_sokolov_room.exhibit",
+    negative: "/sector_a/03_negative_1989.lab",
+    reels: "/sector_a/04_dual_reels.tape",
+    journal: "/sector_a/05_memory_log.txt",
+    mirror: "/sector_a/06_double_desk.sys",
+    board: "/sector_a/07_threads_board.map",
+    final: "/sector_a/08_sokolov_room.exhibit",
   };
 
   let activeMod = "gallery";
   let scopeRafId = null;
+  let negativeMod = null;
+  let reelsMod = null;
+  let mirrorMod = null;
 
   function openModule(modName) {
     if (modName === "final" && !state.dispatchKey) {
@@ -222,12 +234,18 @@
     if (!state.visitedMods.includes(modName)) {
       state.visitedMods.push(modName);
     }
+    if (modName === "negative" && negativeMod) negativeMod.render();
+    if (modName === "reels" && reelsMod) reelsMod.render();
+    if (modName === "mirror" && mirrorMod) mirrorMod.render();
     if (modName === "journal") {
       state.journalVisits += 1;
       renderJournalDynamic();
     }
     if (modName === "board") {
       requestAnimationFrame(() => requestAnimationFrame(drawBoardThreads));
+    }
+    if (modName === "final") {
+      renderMiniBeacon();
     }
     saveState();
     sendTelemetry(`открыла модуль: ${modName}`);
@@ -238,10 +256,27 @@
   });
 
   // ===== ОБНОВЛЕНИЕ ПРОГРЕССА И ДОСКИ НИТЕЙ =====
+  function hasTapeEvidence() {
+    return state.negative && state.reels;
+  }
+
+  function allCoreCluesReady() {
+    return state.gallery && state.tuner && state.journal && state.mirror;
+  }
+
   function updateProgressUI() {
-    const solved = [state.gallery, state.tuner, state.journal, state.dispatchKey].filter(Boolean).length;
-    document.getElementById("progress-count").textContent = `${solved}/4`;
-    document.getElementById("badge-board").textContent = `${solved}/4`;
+    const tapeOk = hasTapeEvidence();
+    const solved = [
+      state.gallery,
+      state.tuner,
+      tapeOk,
+      state.journal,
+      state.mirror,
+      state.dispatchKey,
+    ].filter(Boolean).length;
+
+    document.getElementById("progress-count").textContent = `${solved}/6`;
+    document.getElementById("badge-board").textContent = `${solved}/6`;
 
     const setBadge = (id, done, textDone, textWait) => {
       const el = document.getElementById(id);
@@ -250,9 +285,12 @@
       el.classList.toggle("done", done);
     };
 
-    setBadge("badge-gallery", state.gallery, "готово", "новая");
-    setBadge("badge-tuner", state.tuner, "готово", state.gallery ? "94.6 МГц" : "ждёт");
+    setBadge("badge-gallery", state.gallery && state.windows.length === 3, "готово", state.gallery ? "3 окна" : "новая");
+    setBadge("badge-tuner", state.tuner && state.rhythm.length === 4, "готово", state.gallery ? "94.6 МГц" : "ждёт");
+    setBadge("badge-negative", state.negative, "готово", state.windows.length === 3 ? "негатив" : "ждёт");
+    setBadge("badge-reels", state.reels, "готово", state.rhythm.length === 4 ? "катушки" : "ждёт");
     setBadge("badge-journal", state.journal, "готово", "ждёт");
+    setBadge("badge-mirror", state.mirror, "готово", "дубль 02");
     setBadge("badge-final", state.dispatchKey, "открыто", "закрыто");
 
     const dockFinal = document.getElementById("dock-final");
@@ -266,10 +304,19 @@
     };
     setClue(1, state.gallery, "KADR-011 (94.6 МГц)");
     setClue(2, state.tuner, "NOTY-EABD");
-    setClue(3, state.journal, "MIRROR-12");
-    setClue(4, state.dispatchKey, "OTKRYT");
+    setClue(3, tapeOk, "DUBL-02 + TAPE-12");
+    setClue(4, state.journal, "MIRROR-12");
+    setClue(5, state.mirror, "IMP-89 (записка Соколова)");
+    setClue(6, state.dispatchKey, "OTKRYT");
+
+    // Резервная кнопка без ведущего, если собраны все основные улики
+    const soloBtn = document.getElementById("solo-unlock-btn");
+    if (soloBtn) {
+      soloBtn.style.display = allCoreCluesReady() && !state.dispatchKey ? "inline-flex" : "none";
+    }
 
     drawBoardThreads();
+    renderMiniBeacon();
   }
 
   function drawBoardThreads() {
@@ -279,20 +326,25 @@
     const wRect = wrap.getBoundingClientRect();
     if (wRect.width < 10) return;
 
-    const centers = [1, 2, 3, 4].map((i) => {
-      const r = document.getElementById(`clue-${i}`).getBoundingClientRect();
+    const centers = [1, 2, 3, 4, 5, 6].map((i) => {
+      const el = document.getElementById(`clue-${i}`);
+      if (!el) return { x: 0, y: 0 };
+      const r = el.getBoundingClientRect();
       return {
         x: r.left - wRect.left + r.width / 2,
         y: r.top - wRect.top + r.height / 2,
       };
     });
 
+    const tapeOk = hasTapeEvidence();
     const pairs = [
       [0, 1, state.gallery && state.tuner],
-      [1, 2, state.tuner && state.journal],
-      [0, 2, state.gallery && state.journal],
-      [2, 3, state.journal && state.dispatchKey],
-      [0, 3, state.gallery && state.dispatchKey],
+      [0, 2, state.gallery && tapeOk],
+      [1, 2, state.tuner && tapeOk],
+      [2, 3, tapeOk && state.journal],
+      [3, 4, state.journal && state.mirror],
+      [4, 5, state.mirror && state.dispatchKey],
+      [2, 4, tapeOk && state.mirror],
     ];
 
     svg.innerHTML = pairs
@@ -312,7 +364,7 @@
     if (bw) new ResizeObserver(drawBoardThreads).observe(bw);
   }
 
-  // ===== МОДУЛЬ 1: ПРОЦЕДУРНАЯ КАРТИНА + УФ / ИК РЕСТАВРАТОР =====
+  // ===== МОДУЛЬ 1: ПРОЦЕДУРНАЯ КАРТИНА + УФ / ИК РЕСТАВРАТОР + 3 ОКНА =====
   const pCanvas = document.getElementById("painting-canvas");
   const pCtx = pCanvas.getContext("2d");
   let lensMode = "normal";
@@ -320,7 +372,6 @@
   let pointer = { x: 410, y: 220, inside: false };
 
   function drawBasePainting(ctx, w, h) {
-    // Северное сумеречное небо
     const sky = ctx.createLinearGradient(0, 0, 0, h * 0.62);
     sky.addColorStop(0, "#15202b");
     sky.addColorStop(0.55, "#263b47");
@@ -328,7 +379,6 @@
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h * 0.62);
 
-    // Мягкая луна / отсвет
     const moon = ctx.createRadialGradient(620, 105, 8, 620, 105, 110);
     moon.addColorStop(0, "rgba(242, 224, 184, 0.85)");
     moon.addColorStop(0.35, "rgba(216, 155, 72, 0.25)");
@@ -336,7 +386,6 @@
     ctx.fillStyle = moon;
     ctx.fillRect(480, 0, 300, 240);
 
-    // Дальний берег и сосны
     ctx.fillStyle = "#141d22";
     ctx.beginPath();
     ctx.moveTo(0, h * 0.62);
@@ -348,21 +397,18 @@
     ctx.closePath();
     ctx.fill();
 
-    // Вода Белого озера
     const lake = ctx.createLinearGradient(0, h * 0.62, 0, h);
     lake.addColorStop(0, "#1b2831");
     lake.addColorStop(1, "#0d1318");
     ctx.fillStyle = lake;
     ctx.fillRect(0, h * 0.62, w, h * 0.38);
 
-    // Отражение света на воде
     ctx.fillStyle = "rgba(216, 155, 72, 0.16)";
     for (let i = 0; i < 14; i++) {
       const rw = 50 - i * 2.4;
       ctx.fillRect(245 - rw / 2 + Math.sin(i * 1.4) * 5, h * 0.64 + i * 10, rw, 2.5);
     }
 
-    // Силуэт вышки / маяка Поста №14
     ctx.fillStyle = "#0e1217";
     ctx.beginPath();
     ctx.moveTo(222, h * 0.62);
@@ -372,7 +418,6 @@
     ctx.closePath();
     ctx.fill();
 
-    // Тёплый огонёк маяка
     const beacon = ctx.createRadialGradient(246, 122, 2, 246, 122, 48);
     beacon.addColorStop(0, "rgba(255, 214, 140, 1)");
     beacon.addColorStop(0.35, "rgba(216, 155, 72, 0.45)");
@@ -382,7 +427,21 @@
     ctx.arc(246, 122, 48, 0, Math.PI * 2);
     ctx.fill();
 
-    // Музейная подпись в углу
+    // Силуэт станции справа с 3 выбранными окнами (если уже откалиброваны)
+    if (Array.isArray(state.windows) && state.windows.length === 3) {
+      const sx = 540;
+      const sy = h * 0.62 - 64;
+      ctx.fillStyle = "#0d1116";
+      ctx.fillRect(sx, sy, 84, 64);
+      for (let i = 0; i < 9; i++) {
+        const col = i % 3;
+        const row = Math.floor(i / 3);
+        const lit = state.windows.includes(i);
+        ctx.fillStyle = lit ? "rgba(255, 212, 128, 0.92)" : "rgba(255, 255, 255, 0.07)";
+        ctx.fillRect(sx + 12 + col * 22, sy + 10 + row * 17, 14, 11);
+      }
+    }
+
     ctx.fillStyle = "rgba(234, 227, 210, 0.42)";
     ctx.font = '12px "SF Mono", monospace';
     ctx.fillText("ЭТЮД №011 // МАЯК НА БЕЛОМ (И. СОКОЛОВ, 1989)", 22, h - 18);
@@ -394,7 +453,6 @@
     ctx.fillStyle = colorAccent;
     ctx.lineWidth = 1.4;
 
-    // Сетка чертежа поверх маяка
     ctx.setLineDash([4, 4]);
     ctx.strokeRect(195, 92, 108, 190);
     ctx.beginPath();
@@ -403,17 +461,14 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Главный код на башне
     ctx.font = 'bold 20px "SF Mono", monospace';
     ctx.fillText("KADR-011", 204, 178);
 
-    // Частота для Модуля 2 на воде
     ctx.font = 'bold 18px "SF Mono", monospace';
     ctx.fillText("ЧАСТОТА: 94.6 МГц", 455, 336);
     ctx.font = '13px "SF Mono", monospace';
     ctx.fillText("«не бойся тишины — настрой тюнер»", 455, 360);
 
-    // Пасхалка Zachobuilds
     ctx.font = '12px "SF Mono", monospace';
     ctx.fillText(`АНОМАЛИЯ 011 :: ОПЕРАТОР [${operatorName}] УЖЕ БЫЛ ЗДЕСЬ`, 380, 96);
     ctx.restore();
@@ -436,7 +491,6 @@
       pCtx.filter = "none";
 
       if (lensMode === "uv") {
-        // Затемнение вне луча УФ-фонарика
         pCtx.fillStyle = "rgba(8, 12, 22, 0.58)";
         pCtx.fillRect(0, 0, w, h);
 
@@ -454,7 +508,6 @@
         drawHiddenLayer(pCtx, w, h, "rgba(148, 245, 236, 0.95)");
         pCtx.restore();
 
-        // Ободок линзы
         pCtx.strokeStyle = "rgba(148, 245, 236, 0.5)";
         pCtx.lineWidth = 1.5;
         pCtx.beginPath();
@@ -477,9 +530,7 @@
 
   pCanvas.addEventListener("mousemove", updatePointerFromEvent);
   pCanvas.addEventListener("pointerdown", updatePointerFromEvent);
-  pCanvas.addEventListener("touchstart", (e) => {
-    updatePointerFromEvent(e);
-  }, { passive: true });
+  pCanvas.addEventListener("touchstart", (e) => updatePointerFromEvent(e), { passive: true });
   pCanvas.addEventListener("touchmove", (e) => {
     e.preventDefault();
     updatePointerFromEvent(e);
@@ -498,6 +549,61 @@
     renderPainting();
   });
 
+  // Калибровка 3 окон из 9
+  const winCalibCard = document.getElementById("windows-calib-card");
+  const winGrid = document.getElementById("windows-grid");
+  const winCountPill = document.getElementById("windows-count-pill");
+  const winSaveBtn = document.getElementById("windows-save-btn");
+  const winStatusNote = document.getElementById("windows-status-note");
+  let selectedWindows = Array.isArray(state.windows) ? [...state.windows] : [];
+
+  function renderWindowsGrid() {
+    if (!winGrid) return;
+    winGrid.textContent = "";
+    for (let i = 0; i < 9; i++) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const lit = selectedWindows.includes(i);
+      btn.className = "win-cell" + (lit ? " lit" : "");
+      btn.textContent = String(i + 1);
+      btn.addEventListener("click", () => {
+        if (selectedWindows.includes(i)) {
+          selectedWindows = selectedWindows.filter((x) => x !== i);
+        } else if (selectedWindows.length < 3) {
+          selectedWindows.push(i);
+        } else {
+          selectedWindows.shift();
+          selectedWindows.push(i);
+        }
+        playSoftNote(300 + i * 28, 0.25, 0.05, "sine");
+        renderWindowsGrid();
+      });
+      winGrid.appendChild(btn);
+    }
+    if (winCountPill) winCountPill.textContent = `выбрано: ${selectedWindows.length}/3`;
+    if (winSaveBtn) winSaveBtn.disabled = selectedWindows.length !== 3;
+  }
+
+  if (winSaveBtn) {
+    winSaveBtn.addEventListener("click", () => {
+      if (selectedWindows.length !== 3) return;
+      state.windows = [...selectedWindows].sort((a, b) => a - b);
+      saveState();
+      renderPainting();
+      updateProgressUI();
+      if (negativeMod) negativeMod.render();
+      if (mirrorMod) mirrorMod.render();
+      const human = state.windows.map((i) => i + 1).join(", ");
+      if (winStatusNote) winStatusNote.textContent = `✓ окна ${human} зафиксированы — переходи в «02. Тюнер частот»`;
+      playSoftNote(493.88, 0.8, 0.08, "sine");
+      sendTelemetry(`выбрала 3 окна калибровки: [${human}]`);
+    });
+  }
+
+  if (state.gallery && winCalibCard) {
+    winCalibCard.classList.add("visible");
+  }
+  renderWindowsGrid();
   renderPainting();
 
   const galleryInput = document.getElementById("gallery-input");
@@ -508,9 +614,10 @@
       state.gallery = true;
       saveState();
       updateProgressUI();
+      if (winCalibCard) winCalibCard.classList.add("visible");
       galleryStatus.className = "status-box ok";
       galleryStatus.textContent =
-        "✓ улика I зафиксирована (KADR-011). переходи в «02. Тюнер частот» на 94.6 МГц и отправь KADR-011 в Telegram-бот!";
+        "✓ улика I зафиксирована (KADR-011). зажги 3 окна ниже для калибровки маяка, затем переходи в «02. Тюнер частот» (94.6 МГц) и отправь KADR-011 в Telegram-бот!";
       playSoftNote(523.25, 0.9, 0.08);
       sendTelemetry("решила Модуль 1 (KADR-011)");
     } else {
@@ -519,7 +626,7 @@
     }
   });
 
-  // ===== МОДУЛЬ 2: АКУСТИЧЕСКИЙ ТЮНЕР + СИНТЕЗАТОР =====
+  // ===== МОДУЛЬ 2: АКУСТИЧЕСКИЙ ТЮНЕР + СИНТЕЗАТОР + КАЛИБРОВКА РИТМА =====
   const TARGET_FREQ = 94.6;
   const NOTE_FREQS = {
     C: 261.63,
@@ -561,20 +668,18 @@
     sCtx.fillStyle = "#080a0d";
     sCtx.fillRect(0, 0, w, h);
 
-    // Средняя линия
     sCtx.strokeStyle = "rgba(255,255,255,0.06)";
     sCtx.beginPath();
     sCtx.moveTo(0, h / 2);
     sCtx.lineTo(w, h / 2);
     sCtx.stroke();
 
-    // Волна
     sCtx.strokeStyle = locked ? "#5ea8a0" : "#d89b48";
     sCtx.lineWidth = locked ? 2.4 : 1.6;
     sCtx.beginPath();
     for (let x = 0; x < w; x += 4) {
       const t = x * 0.03 + scopePhase;
-      const noise = locked ? 0 : (Math.sin(x * 0.37 + scopePhase * 4) * Math.min(18, dist * 9));
+      const noise = locked ? 0 : Math.sin(x * 0.37 + scopePhase * 4) * Math.min(18, dist * 9);
       const amp = locked ? 26 : 12;
       const y = h / 2 + Math.sin(t) * amp + noise;
       if (x === 0) sCtx.moveTo(x, y);
@@ -637,6 +742,65 @@
     sendTelemetry("поймала частоту 94.6 МГц и прослушала 4 ноты");
   });
 
+  // Калибровка ритма (5 ударов)
+  const rhythmCard = document.getElementById("rhythm-calib-card");
+  const rhythmDots = document.querySelectorAll("#rhythm-dots span");
+  const rhythmCountPill = document.getElementById("rhythm-count-pill");
+  const rhythmTapBtn = document.getElementById("rhythm-tap-btn");
+  const rhythmResetBtn = document.getElementById("rhythm-reset-btn");
+  const rhythmNote = document.getElementById("rhythm-status-note");
+  let tapTimes = [];
+
+  function renderRhythmDots() {
+    rhythmDots.forEach((dot, idx) => {
+      dot.classList.toggle("hit", idx < tapTimes.length || (tapTimes.length === 0 && state.rhythm.length === 4));
+    });
+    if (rhythmCountPill) {
+      const cnt = tapTimes.length || (state.rhythm.length === 4 ? 5 : 0);
+      rhythmCountPill.textContent = `ударов: ${cnt}/5`;
+    }
+  }
+
+  if (rhythmTapBtn) {
+    rhythmTapBtn.addEventListener("click", () => {
+      if (tapTimes.length >= 5) tapTimes = [];
+      const now = performance.now();
+      tapTimes.push(now);
+      playSoftNote(392.0, 0.18, 0.08, "triangle");
+      renderRhythmDots();
+
+      if (tapTimes.length === 5) {
+        const diffs = [];
+        for (let i = 1; i < tapTimes.length; i++) {
+          diffs.push(Math.max(80, tapTimes[i] - tapTimes[i - 1]));
+        }
+        const total = diffs.reduce((a, b) => a + b, 0);
+        state.rhythm = diffs.map((d) => Number((d / total).toFixed(3)));
+        saveState();
+        updateProgressUI();
+        if (reelsMod) reelsMod.render();
+        if (mirrorMod) mirrorMod.render();
+        if (rhythmNote) {
+          rhythmNote.textContent = "✓ твой ритм сохранён! теперь открой «03. Обратная экспозиция» и «04. Две катушки».";
+        }
+        sendTelemetry(`отбила свой ритм калибровки (5 ударов): [${state.rhythm.join(", ")}]`);
+      }
+    });
+  }
+
+  if (rhythmResetBtn) {
+    rhythmResetBtn.addEventListener("click", () => {
+      tapTimes = [];
+      renderRhythmDots();
+      if (rhythmNote) rhythmNote.textContent = "нажми 5 раз в своём темпе";
+    });
+  }
+
+  if (state.tuner && rhythmCard) {
+    rhythmCard.classList.add("visible");
+  }
+  renderRhythmDots();
+
   document.querySelectorAll(".synth-key").forEach((keyBtn) => {
     keyBtn.addEventListener("click", () => {
       const note = keyBtn.dataset.note;
@@ -658,9 +822,10 @@
         state.tuner = true;
         saveState();
         updateProgressUI();
+        if (rhythmCard) rhythmCard.classList.add("visible");
         tunerStatus.className = "status-box ok";
         tunerStatus.textContent =
-          "✓ гармоника подтверждена! код улики II: NOTY-EABD (или просто EABD) — отправь его в Telegram-бот и переходи в «03. Журнал памяти».";
+          "✓ гармоника подтверждена! код улики II: NOTY-EABD (отправь в Telegram-бот). ниже отбей 5 ударов в своём ритме.";
         sendTelemetry("решила Модуль 2 (NOTY-EABD)");
       } else if (synthBuffer.length === 4) {
         tunerStatus.className = "status-box warn";
@@ -669,7 +834,7 @@
     });
   });
 
-  // ===== МОДУЛЬ 3: ЖУРНАЛ ПАМЯТИ (ЭФФЕКТ ZACHOBUILDS, БЕЗ innerHTML XSS) =====
+  // ===== МОДУЛЬ 5: ЖУРНАЛ ПАМЯТИ =====
   function renderJournalDynamic() {
     const liveTime = document.getElementById("journal-live-time");
     const dynText = document.getElementById("journal-dynamic-text");
@@ -691,7 +856,7 @@
 
     const p2 = document.createElement("p");
     p2.style.margin = "0";
-    p2.textContent = "система не смогла отличить вход из 1989 года от сегодняшнего визита — подписи совпали.";
+    p2.textContent = "система не смогла отличить вход из 1989 года от сегодняшнего визита — и запустила сборку Дубля 02.";
 
     dynText.append(p1, p2);
 
@@ -706,8 +871,8 @@
 
   let chronoOrder = [
     { id: 3, tag: "2019 // 03:14", text: "Дежурный Волков слышит старую ленту и запускает экстренный сброс Поста №14." },
-    { id: 1, tag: "1989 // НОЯБРЬ", text: "И. Соколов собирает фототелеграф в Секторе А, переводя этюды Белого озера в мягкий звук." },
-    { id: 4, tag: "СЕГОДНЯ // +12 МИН", text: `Оператор ${operatorName} открывает Сектор А — архив наконец дождался ответа из будущего.` },
+    { id: 1, tag: "1989 // НОЯБРЬ", text: "И. Соколов собирает фототелеграф в Секторе А, пытаясь сохранить голос человека, которого больше не мог услышать." },
+    { id: 4, tag: "СЕГОДНЯ // +12 МИН", text: `Оператор ${operatorName} открывает Сектор А — архив принимает её за следующего оператора.` },
     { id: 2, tag: "1996 // КОНСЕРВАЦИЯ", text: "Фонд закрывают, полотна убирают в подвал, но красный маяк продолжает светить по ночам." },
   ];
   if (state.journal) {
@@ -764,27 +929,28 @@
       updateProgressUI();
       journalStatus.className = "status-box ok";
       journalStatus.textContent =
-        "✓ хронология восстановлена! код улики III: MIRROR-12 — отправь его в Telegram-бот, чтобы получить финальный ключ Диспетчера.";
+        "✓ хронология восстановлена! код улики: MIRROR-12 — отправь его в Telegram-бот и загляни в «06. Чужой стол».";
       playSoftNote(440, 1.1, 0.09);
-      sendTelemetry("решила Модуль 3 (MIRROR-12)");
+      sendTelemetry("решила Модуль 5 (MIRROR-12)");
     } else {
       journalStatus.className = "status-box warn";
       journalStatus.textContent = "порядок ещё перепутан. выстрой события от 1989 года к сегодняшнему дню.";
     }
   });
 
-  // ===== МОДУЛЬ 4: КЛЮЧ ДИСПЕТЧЕРА =====
+  // ===== МОДУЛЬ 7: КЛЮЧ ДИСПЕТЧЕРА (+ РЕЗЕРВНЫЙ ПРОТОКОЛ БЕЗ ВЕДУЩЕГО) =====
   const dispatchInput = document.getElementById("dispatch-key-input");
   const boardStatus = document.getElementById("board-status");
 
   document.getElementById("dispatch-key-submit").addEventListener("click", () => {
-    if (!state.gallery || !state.tuner || !state.journal) {
+    if (!allCoreCluesReady()) {
       boardStatus.className = "status-box warn";
-      boardStatus.textContent = "сначала собери все три первые улики (Реставратор, Тюнер и Журнал), чтобы замкнуть нити.";
+      boardStatus.textContent =
+        "сначала собери основные улики (Реставратор, Тюнер, Журнал и расхождение на Чужом столе), чтобы замкнуть нити.";
       return;
     }
     const val = normalizeInputCode(dispatchInput.value);
-    if (val === "OTKRYT" || val === "ОТКРЫТЬ" || val === "ОТКРЫТ" || val === "SVET89") {
+    if (val === "OTKRYT" || val === "ОТКРЫТЬ" || val === "ОТКРЫТ" || val === "SVET89" || val === "IMP89") {
       state.dispatchKey = true;
       saveState();
       updateProgressUI();
@@ -794,38 +960,116 @@
       setTimeout(() => openModule("final"), 850);
     } else {
       boardStatus.className = "status-box warn";
-      boardStatus.textContent = "ключ не принят. отправь все найденные коды в @post14_dispatch_bot — Диспетчер назовёт слово-ключ.";
+      boardStatus.textContent =
+        "ключ не принят. отправь найденные коды в @post14_dispatch_bot — Диспетчер назовёт слово-ключ (или нажми резервный протокол).";
     }
   });
 
-  // ===== МОДУЛЬ 5: ФИНАЛ =====
+  const soloUnlockBtn = document.getElementById("solo-unlock-btn");
+  if (soloUnlockBtn) {
+    soloUnlockBtn.addEventListener("click", () => {
+      if (!allCoreCluesReady()) return;
+      state.dispatchKey = true;
+      saveState();
+      updateProgressUI();
+      boardStatus.className = "status-box ok";
+      boardStatus.textContent = "✓ активирован резервный протокол без ведущего. Комната Соколова открыта.";
+      sendTelemetry("открыла Комнату Соколова по резервному протоколу");
+      setTimeout(() => openModule("final"), 750);
+    });
+  }
+
+  // ===== МОДУЛЬ 8: ФИНАЛ (KEEP / SYNC / LIVE «ПРЯМОЙ ЭФИР») =====
   const finalStatus = document.getElementById("final-status");
+  const liveBanner = document.getElementById("live-banner");
+  const finalSoloWrap = document.getElementById("final-solo-wrap");
+  const finalSoloBtn = document.getElementById("final-solo-confirm");
+  const miniBeacon = document.getElementById("final-mini-beacon");
+
+  function renderMiniBeacon() {
+    if (!miniBeacon) return;
+    miniBeacon.textContent = "";
+    const chosen = Array.isArray(state.windows) && state.windows.length === 3 ? state.windows : [0, 4, 8];
+    const litNow = state.liveConfirmed || state.ending === "KEEP";
+    for (let i = 0; i < 9; i++) {
+      const cell = document.createElement("span");
+      if (litNow && chosen.includes(i)) cell.classList.add("lit");
+      miniBeacon.appendChild(cell);
+    }
+  }
+
+  function activateLiveBroadcast() {
+    state.ending = "LIVE";
+    state.liveConfirmed = true;
+    timeOffsetMin = 0;
+    saveState();
+    tickClock();
+    renderMiniBeacon();
+    if (liveBanner) liveBanner.classList.add("visible");
+    if (finalSoloWrap) finalSoloWrap.style.display = "none";
+    if (finalStatus) {
+      finalStatus.className = "status-box ok";
+      finalStatus.textContent =
+        "✓ прямой эфир подтверждён. запись копии остановлена, часы больше не спешат, а на маяке горят твои три окна.";
+    }
+    [261.63, 329.63, 392.0, 493.88, 523.25].forEach((f, i) => {
+      setTimeout(() => playSoftNote(f, 2.8, 0.08, "sine"), i * 190);
+    });
+  }
+
+  if (state.liveConfirmed) {
+    if (liveBanner) liveBanner.classList.add("visible");
+  }
+
   document.querySelectorAll("[data-ending]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const choice = btn.dataset.ending;
       state.ending = choice;
       saveState();
 
-      if (choice === "SYNC") {
+      if (choice === "LIVE") {
+        if (finalStatus) {
+          finalStatus.className = "status-box ok";
+          finalStatus.textContent =
+            "✓ выбран «Прямой эфир». задай Диспетчеру в Telegram любой неожиданный вопрос — он ответит тебе своим настоящим голосом без радиоэффектов и остановит запись.";
+        }
+        if (finalSoloWrap) finalSoloWrap.style.display = "flex";
+        sendTelemetry("выбрала финал III: LIVE (Прямой эфир) — ждёт твоего живого ответа без эффектов и команды /live!");
+      } else if (choice === "SYNC") {
         timeOffsetMin = 0;
         tickClock();
-        finalStatus.className = "status-box ok";
-        finalStatus.textContent =
-          "✓ время синхронизировано. аномалия +12 минут отпущена — посмотри на часы в правом верхнем углу. загляни в Telegram: Диспетчер скоро выйдет на связь без помех.";
+        if (finalStatus) {
+          finalStatus.className = "status-box ok";
+          finalStatus.textContent =
+            "✓ время синхронизировано. аномалия +12 минут отпущена. можешь также заглянуть в Часть III: «Абонент №2».";
+        }
+        if (liveBanner) liveBanner.classList.add("visible");
+        sendTelemetry("выбрала финал Части 2: SYNC");
       } else {
         timeOffsetMin = 12;
         tickClock();
-        finalStatus.className = "status-box ok";
-        finalStatus.textContent =
-          "✓ маяк остался гореть. Сектор А сохранён как живая галерея памяти. загляни в Telegram: Диспетчер скоро выйдет на связь без помех.";
+        renderMiniBeacon();
+        if (finalStatus) {
+          finalStatus.className = "status-box ok";
+          finalStatus.textContent =
+            "✓ маяк остался гореть. Сектор А сохранён как живая галерея памяти. ниже доступен переход в Часть III.";
+        }
+        if (liveBanner) liveBanner.classList.add("visible");
+        sendTelemetry("выбрала финал Части 2: KEEP");
       }
 
       [261.63, 329.63, 392.0, 523.25].forEach((f, i) => {
         setTimeout(() => playSoftNote(f, 2.4, 0.08, "sine"), i * 180);
       });
-      sendTelemetry(`выбрала финал Части 2: ${choice}`);
     });
   });
+
+  if (finalSoloBtn) {
+    finalSoloBtn.addEventListener("click", () => {
+      activateLiveBroadcast();
+      sendTelemetry("подтвердила финал LIVE автономно");
+    });
+  }
 
   // ===== ЖИВАЯ ТЕЛЕГРАММА ОТ GM (ОБРАТНЫЙ КАНАЛ NTFY SSE) =====
   let toastTimer = null;
@@ -875,7 +1119,10 @@
             state.dispatchKey = true;
             saveState();
             updateProgressUI();
-            showToast("Диспетчер снял блокировку Комнаты Соколова. раздел 05 открыт.");
+            showToast("Диспетчер снял блокировку Комнаты Соколова. раздел 08 открыт.");
+          } else if (msg === "LIVE") {
+            activateLiveBroadcast();
+            showToast("ЗАПИСЬ ОСТАНОВЛЕНА. РАЗГОВОР ПРОДОЛЖАЕТСЯ.");
           } else if (msg.startsWith("FLASH|")) {
             showToast(msg.slice(6).trim());
           } else {
@@ -886,7 +1133,23 @@
     } catch {}
   }
 
+  // Инициализация внешних модулей «Второй стороны плёнки»
+  const api = {
+    state,
+    operatorName,
+    saveState,
+    updateProgressUI,
+    playSoftNote,
+    sendTelemetry,
+    showToast,
+  };
+  window.P14SectorA = api;
+
+  if (window.P14Negative) negativeMod = window.P14Negative.init(api);
+  if (window.P14Reels) reelsMod = window.P14Reels.init(api);
+  if (window.P14Mirror) mirrorMod = window.P14Mirror.init(api);
+
   updateProgressUI();
   connectLiveBridge();
-  sendTelemetry("вошла в Сектор А (Часть 2)");
+  sendTelemetry("вошла в Сектор А — Вторая сторона плёнки (Часть 2)");
 })();
