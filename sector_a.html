@@ -172,14 +172,15 @@
         </div>
       </div>
 
-      <!-- МОДУЛЬ 2: АКУСТИЧЕСКИЙ ТЮНЕР + КАЛИБРОВКА РИТМА -->
+      <!-- МОДУЛЬ 2: АКУСТИЧЕСКИЙ ТЮНЕР + ПИАНИНО «КРАСНЫЙ ОКТЯБРЬ» -->
       <div class="module-view" id="mod-tuner">
         <div class="mod-head">
-          <div class="mod-kicker">модуль #02 • аналоговый эфир</div>
-          <h2>Акустический тюнер и синтезатор</h2>
+          <div class="mod-kicker">модуль #02 • аналоговый эфир и фортепиано</div>
+          <h2>Акустический тюнер и пианино «Красный Октябрь»</h2>
           <p>
             настрой приёмник на частоту, найденную под слоем краски. когда волна выровняется,
-            прослушай мягкий 4-нотный сигнал (клавиши подсвечиваются визуально, даже без звука) и повтори его.
+            откроется оборванный нотный лист Соколова — прочитай фразу с листа или подбери на слух на пианино ниже
+            (можно играть мышкой, пальцем или с клавиатуры: A–K и W/E/T/Y/U).
           </p>
         </div>
 
@@ -194,50 +195,61 @@
           <input class="freq-slider" id="freq-slider" type="range" min="88.0" max="108.0" step="0.1" value="91.2">
 
           <div class="code-row" style="margin-top: 12px;">
-            <button class="btn btn-teal" id="play-melody-btn" type="button" disabled>▶ прослушать перехват (4 ноты)</button>
-            <span class="pill" id="melody-notes-hint">ноты: • • • •</span>
+            <button class="btn btn-teal" id="play-melody-btn" type="button" disabled>▶ прослушать плёнку (6 нот)</button>
+            <button class="btn" id="piano-hint-btn" type="button" disabled>подсказка нотами</button>
+            <button class="btn active-tool" id="piano-sustain-btn" type="button">педаль: вкл</button>
+            <span class="pill" id="melody-notes-hint">нотный лист: ждёт частоту</span>
+          </div>
+
+          <!-- Оборванный нотный лист Соколова -->
+          <div class="staff-sheet" id="staff-sheet">
+            <div class="staff-sheet-head">
+              <span>тетрадь соколова • обрывок №14 (ля минор гармонический)</span>
+              <span id="staff-caption">читай с листа или нажми ▶</span>
+            </div>
+            <div id="staff-svg-wrap"></div>
           </div>
 
           <div class="synth-panel">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-              <span style="font-size:13px; color:var(--text-muted);">повтори последовательность из 4 нот:</span>
-              <span class="pill" id="synth-seq">введено: —</span>
+              <span id="piano-mode-label" style="font-size:13px; color:var(--text-muted);">пианино комнаты отдыха (C4–E5) • свободная игра или подбор темы:</span>
+              <span class="pill" id="synth-seq">сыграно: —</span>
             </div>
-            <div class="synth-keys" id="synth-keys">
-              <button class="synth-key" data-note="C" type="button"><strong>C</strong><small>до</small></button>
-              <button class="synth-key" data-note="D" type="button"><strong>D</strong><small>ре</small></button>
-              <button class="synth-key" data-note="E" type="button"><strong>E</strong><small>ми</small></button>
-              <button class="synth-key" data-note="G" type="button"><strong>G</strong><small>соль</small></button>
-              <button class="synth-key" data-note="A" type="button"><strong>A</strong><small>ля</small></button>
-              <button class="synth-key" data-note="B" type="button"><strong>B</strong><small>си</small></button>
-            </div>
+            <div class="piano-keyboard" id="piano-keyboard" aria-label="Клавиатура фортепиано C4–E5"></div>
+          </div>
+
+          <!-- Скрытый отклик пианино (пасхалки) -->
+          <div class="easter-card" id="piano-easter-card" role="status" aria-live="polite">
+            <div class="easter-head">✦ скрытый отклик пианино — <span id="piano-easter-title"></span></div>
+            <div class="easter-text" id="piano-easter-text"></div>
           </div>
         </div>
 
         <div class="status-box" id="tuner-status">
-          крути ползунок частоты. если звук выключен — следи за подсветкой клавиш при нажатии «▶ прослушать перехват».
+          крути ползунок частоты (или просто поиграй на пианино — оно живое даже до настройки тюнера).
         </div>
 
-        <!-- КАЛИБРОВКА РИТМА (открывается после EABD) -->
+        <!-- КАЛИБРОВКА ИМПРОВИЗАЦИИ (открывается после темы Соколова) -->
         <div class="calib-card" id="rhythm-calib-card">
           <div class="calib-head">
             <div>
               <div class="mod-kicker">калибровка оператора • шаг 2</div>
-              <h3>Отбей 5 ударов в своём ритме</h3>
+              <h3>Сыграй свою короткую фразу (5 любых нот)</h3>
             </div>
-            <span class="pill" id="rhythm-count-pill">ударов: 0/5</span>
+            <span class="pill" id="rhythm-count-pill">нот: 0/5</span>
           </div>
           <p class="calib-desc">
-            чтобы отличить живого оператора от шума линии, нажми кнопку ниже 5 раз в любом удобном тебе ритме
-            (с любыми паузами — не обязательно ровно).
+            чтобы отличить живого оператора от архивной копии, нажми «● записать фразу» и сыграй любые 5 нот
+            на пианино выше в своём темпе и со своими паузами. архив запомнит именно твою импровизацию.
           </p>
           <div class="rhythm-dots" id="rhythm-dots">
-            <span></span><span></span><span></span><span></span><span></span>
+            <span>•</span><span>•</span><span>•</span><span>•</span><span>•</span>
           </div>
           <div class="code-row" style="margin-top:12px;">
-            <button class="btn btn-primary" id="rhythm-tap-btn" type="button">● стукнуть (удар)</button>
+            <button class="btn btn-primary" id="improv-rec-btn" type="button">● записать фразу на пианино</button>
+            <button class="btn" id="rhythm-tap-btn" type="button">или отбить ритм кнопкой</button>
             <button class="btn" id="rhythm-reset-btn" type="button">сбросить</button>
-            <span class="calib-note" id="rhythm-status-note">нажми 5 раз в своём темпе</span>
+            <span class="calib-note" id="rhythm-status-note">нажми «записать» и сыграй 5 нот</span>
           </div>
         </div>
       </div>
@@ -542,6 +554,7 @@
     <div class="gm-toast-body" id="gm-toast-body"></div>
   </div>
 
+  <script src="scripts/piano.js"></script>
   <script src="scripts/negative.js"></script>
   <script src="scripts/reels.js"></script>
   <script src="scripts/mirror.js"></script>

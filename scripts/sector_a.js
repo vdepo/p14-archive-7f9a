@@ -33,6 +33,7 @@
       windows: [], // 3 индекса 0..8
       tuner: false,
       rhythm: [], // 4 нормированных интервала
+      improvNotes: [], // 5 сыгранных нот игрока
       negative: false,
       reels: false,
       journal: false,
@@ -481,14 +482,12 @@
     pCtx.clearRect(0, 0, w, h);
 
     if (lensMode === "ir") {
-      pCtx.filter = `sepia(0.85) hue-rotate(-32deg) contrast(${1.2 * exposure}) brightness(${0.9 * exposure})`;
+      pCanvas.style.filter = `sepia(0.85) hue-rotate(-32deg) contrast(${(1.2 * exposure).toFixed(2)}) brightness(${(0.9 * exposure).toFixed(2)})`;
       drawBasePainting(pCtx, w, h);
-      pCtx.filter = "none";
       drawHiddenLayer(pCtx, w, h, "rgba(255, 190, 110, 0.88)");
     } else {
-      pCtx.filter = `brightness(${exposure}) contrast(${0.92 + exposure * 0.12})`;
+      pCanvas.style.filter = `brightness(${exposure.toFixed(2)}) contrast(${(0.92 + exposure * 0.12).toFixed(2)})`;
       drawBasePainting(pCtx, w, h);
-      pCtx.filter = "none";
 
       if (lensMode === "uv") {
         pCtx.fillStyle = "rgba(8, 12, 22, 0.58)";
@@ -544,10 +543,13 @@
     });
   });
 
-  document.getElementById("exposure-slider").addEventListener("input", (e) => {
+  const exposureSlider = document.getElementById("exposure-slider");
+  const onExposureChange = (e) => {
     exposure = Number(e.target.value) / 100;
     renderPainting();
-  });
+  };
+  exposureSlider.addEventListener("input", onExposureChange);
+  exposureSlider.addEventListener("change", onExposureChange);
 
   // Калибровка 3 окон из 9
   const winCalibCard = document.getElementById("windows-calib-card");
@@ -626,32 +628,43 @@
     }
   });
 
-  // ===== МОДУЛЬ 2: АКУСТИЧЕСКИЙ ТЮНЕР + СИНТЕЗАТОР + КАЛИБРОВКА РИТМА =====
+  // ===== МОДУЛЬ 2: АКУСТИЧЕСКИЙ ТЮНЕР + ПИАНИНО «КРАСНЫЙ ОКТЯБРЬ» + ИМПРОВИЗАЦИЯ =====
   const TARGET_FREQ = 94.6;
-  const NOTE_FREQS = {
-    C: 261.63,
-    D: 293.66,
-    E: 329.63,
-    G: 392.0,
-    A: 440.0,
-    B: 493.88,
-  };
-  const TARGET_MELODY = ["E", "A", "B", "D"];
+  const TARGET_PHRASE = window.P14Piano ? window.P14Piano.TARGET_PHRASE : ["E4", "A4", "B4", "C5", "G#4", "A4"];
+  const TARGET_PCS = TARGET_PHRASE.map((n) => n.replace(/[0-9]/g, ""));
   let currentFreq = 91.2;
   let synthBuffer = [];
+  let showStaffHints = false;
+  let recordingImprov = false;
+  let improvBuffer = [];
+  let tapTimes = [];
 
   const freqSlider = document.getElementById("freq-slider");
   const freqVal = document.getElementById("freq-val");
   const signalPill = document.getElementById("signal-pill");
   const playMelodyBtn = document.getElementById("play-melody-btn");
+  const pianoHintBtn = document.getElementById("piano-hint-btn");
+  const pianoSustainBtn = document.getElementById("piano-sustain-btn");
   const melodyHint = document.getElementById("melody-notes-hint");
   const synthSeqEl = document.getElementById("synth-seq");
   const tunerStatus = document.getElementById("tuner-status");
+  const staffSheet = document.getElementById("staff-sheet");
+  const staffSvgWrap = document.getElementById("staff-svg-wrap");
+  const pianoModeLabel = document.getElementById("piano-mode-label");
+  const easterCard = document.getElementById("piano-easter-card");
+  const easterTitle = document.getElementById("piano-easter-title");
+  const easterText = document.getElementById("piano-easter-text");
   const scopeCanvas = document.getElementById("scope-canvas");
   const sCtx = scopeCanvas.getContext("2d");
 
   function isFreqLocked() {
     return Math.abs(currentFreq - TARGET_FREQ) <= 0.25;
+  }
+
+  function renderStaff(activeIdx = -1) {
+    if (window.P14Piano && staffSvgWrap) {
+      window.P14Piano.renderStaffSVG(staffSvgWrap, TARGET_PHRASE, activeIdx, showStaffHints);
+    }
   }
 
   let scopePhase = 0;
@@ -707,16 +720,28 @@
     const dist = Math.abs(currentFreq - TARGET_FREQ);
     const locked = isFreqLocked();
     signalPill.classList.toggle("locked", locked);
+    if (locked || state.tuner) {
+      if (staffSheet) staffSheet.classList.add("visible");
+      renderStaff(-1);
+    } else if (staffSheet) {
+      staffSheet.classList.remove("visible");
+    }
+
     if (locked) {
       signalPill.textContent = "НЕСУЩАЯ ЗАХВАЧЕНА (94.6 МГц)";
       playMelodyBtn.disabled = false;
-      melodyHint.textContent = "сигнал чистый • нажми ▶";
+      if (pianoHintBtn) pianoHintBtn.disabled = false;
+      melodyHint.textContent = showStaffHints
+        ? "ноты: E – A – B – C – G♯ – A"
+        : "нотный лист открыт • сыграй с листа или на слух";
     } else if (dist < 1.5) {
       signalPill.textContent = "близко... ловится гармоника";
       playMelodyBtn.disabled = true;
+      if (pianoHintBtn) pianoHintBtn.disabled = true;
     } else {
       signalPill.textContent = "поиск несущей...";
       playMelodyBtn.disabled = true;
+      if (pianoHintBtn) pianoHintBtn.disabled = true;
     }
   }
 
@@ -724,75 +749,131 @@
     currentFreq = parseFloat(freqSlider.value);
     updateTunerUI();
   });
-  updateTunerUI();
-
-  playMelodyBtn.addEventListener("click", () => {
-    getAudio();
-    melodyHint.textContent = "ноты: E — A — B — D (ми — ля — си — ре)";
-    TARGET_MELODY.forEach((n, idx) => {
-      setTimeout(() => {
-        playSoftNote(NOTE_FREQS[n], 0.85, 0.1, "triangle");
-        const k = document.querySelector(`.synth-key[data-note="${n}"]`);
-        if (k) {
-          k.classList.add("hit");
-          setTimeout(() => k.classList.remove("hit"), 360);
-        }
-      }, idx * 520);
-    });
-    sendTelemetry("поймала частоту 94.6 МГц и прослушала 4 ноты");
+  freqSlider.addEventListener("change", () => {
+    currentFreq = parseFloat(freqSlider.value);
+    updateTunerUI();
   });
 
-  // Калибровка ритма (5 ударов)
+  // Калибровка импровизации (5 нот на пианино или ритм)
   const rhythmCard = document.getElementById("rhythm-calib-card");
   const rhythmDots = document.querySelectorAll("#rhythm-dots span");
   const rhythmCountPill = document.getElementById("rhythm-count-pill");
+  const improvRecBtn = document.getElementById("improv-rec-btn");
   const rhythmTapBtn = document.getElementById("rhythm-tap-btn");
   const rhythmResetBtn = document.getElementById("rhythm-reset-btn");
   const rhythmNote = document.getElementById("rhythm-status-note");
-  let tapTimes = [];
 
   function renderRhythmDots() {
+    const activeNotes = improvBuffer.length > 0
+      ? improvBuffer
+      : (Array.isArray(state.improvNotes) && state.improvNotes.length === 5 ? state.improvNotes : []);
+    const activeCount = improvBuffer.length > 0
+      ? improvBuffer.length
+      : (tapTimes.length > 0 ? tapTimes.length : (state.rhythm.length === 4 ? 5 : 0));
+
     rhythmDots.forEach((dot, idx) => {
-      dot.classList.toggle("hit", idx < tapTimes.length || (tapTimes.length === 0 && state.rhythm.length === 4));
+      const filled = idx < activeCount;
+      dot.classList.toggle("hit", filled);
+      if (activeNotes[idx]) {
+        dot.textContent = activeNotes[idx].replace("#", "♯");
+      } else {
+        dot.textContent = filled ? "♪" : "•";
+      }
     });
     if (rhythmCountPill) {
-      const cnt = tapTimes.length || (state.rhythm.length === 4 ? 5 : 0);
-      rhythmCountPill.textContent = `ударов: ${cnt}/5`;
+      rhythmCountPill.textContent = `нот: ${activeCount}/5`;
     }
+  }
+
+  function finishImprovCalibration(notesArr, timesArr) {
+    const diffs = [];
+    for (let i = 1; i < timesArr.length; i++) {
+      diffs.push(Math.max(80, timesArr[i] - timesArr[i - 1]));
+    }
+    const total = diffs.reduce((a, b) => a + b, 0);
+    state.rhythm = diffs.map((d) => Number((d / total).toFixed(3)));
+    state.improvNotes = [...notesArr];
+    recordingImprov = false;
+    if (improvRecBtn) {
+      improvRecBtn.classList.remove("active-tool");
+      improvRecBtn.textContent = "● перезаписать фразу (5 нот)";
+    }
+    if (pianoModeLabel) {
+      pianoModeLabel.textContent = "пианино комнаты отдыха (C4–E5) • свободная игра:";
+    }
+    saveState();
+    updateProgressUI();
+    renderRhythmDots();
+    if (reelsMod) reelsMod.render();
+    if (mirrorMod) mirrorMod.render();
+    const pretty = notesArr.map((n) => n.replace("#", "♯")).join(" – ");
+    if (rhythmNote) {
+      rhythmNote.textContent = `✓ твоя фраза (${pretty}) сохранена! открой «03. Обратная экспозиция» и «04. Две катушки».`;
+    }
+    sendTelemetry(`сыграла свою фразу-импровизацию (5 нот): [${notesArr.join(", ")}] | ритм: [${state.rhythm.join(", ")}]`);
+  }
+
+  if (improvRecBtn) {
+    improvRecBtn.addEventListener("click", () => {
+      recordingImprov = !recordingImprov;
+      if (recordingImprov) {
+        improvBuffer = [];
+        tapTimes = [];
+        improvRecBtn.classList.add("active-tool");
+        improvRecBtn.textContent = "● идёт запись... играй 5 нот на пианино";
+        if (pianoModeLabel) {
+          pianoModeLabel.textContent = "● ЗАПИСЬ ИМПРОВИЗАЦИИ: сыграй любые 5 нот на пианино выше!";
+        }
+        if (rhythmNote) rhythmNote.textContent = "сыграй 5 любых нот в своём темпе на клавиатуре выше";
+        renderRhythmDots();
+        const pk = document.getElementById("piano-keyboard");
+        if (pk) pk.scrollIntoView({ behavior: "smooth", block: "center" });
+      } else {
+        improvRecBtn.classList.remove("active-tool");
+        improvRecBtn.textContent = "● записать фразу на пианино";
+        if (pianoModeLabel) {
+          pianoModeLabel.textContent = "пианино комнаты отдыха (C4–E5) • свободная игра:";
+        }
+      }
+    });
   }
 
   if (rhythmTapBtn) {
     rhythmTapBtn.addEventListener("click", () => {
-      if (tapTimes.length >= 5) tapTimes = [];
+      recordingImprov = false;
+      if (tapTimes.length >= 5) {
+        tapTimes = [];
+        improvBuffer = [];
+      }
+      const fallbackNotes = ["A4", "C5", "E5", "D5", "B4"];
+      const idx = tapTimes.length;
       const now = performance.now();
       tapTimes.push(now);
-      playSoftNote(392.0, 0.18, 0.08, "triangle");
+      improvBuffer.push(fallbackNotes[idx]);
+      if (window.P14Piano) {
+        window.P14Piano.playNote(getAudio, fallbackNotes[idx], { duration: 0.7, gain: 0.13 });
+      } else {
+        playSoftNote(392.0, 0.18, 0.08, "triangle");
+      }
       renderRhythmDots();
 
       if (tapTimes.length === 5) {
-        const diffs = [];
-        for (let i = 1; i < tapTimes.length; i++) {
-          diffs.push(Math.max(80, tapTimes[i] - tapTimes[i - 1]));
-        }
-        const total = diffs.reduce((a, b) => a + b, 0);
-        state.rhythm = diffs.map((d) => Number((d / total).toFixed(3)));
-        saveState();
-        updateProgressUI();
-        if (reelsMod) reelsMod.render();
-        if (mirrorMod) mirrorMod.render();
-        if (rhythmNote) {
-          rhythmNote.textContent = "✓ твой ритм сохранён! теперь открой «03. Обратная экспозиция» и «04. Две катушки».";
-        }
-        sendTelemetry(`отбила свой ритм калибровки (5 ударов): [${state.rhythm.join(", ")}]`);
+        finishImprovCalibration(improvBuffer, tapTimes);
       }
     });
   }
 
   if (rhythmResetBtn) {
     rhythmResetBtn.addEventListener("click", () => {
+      recordingImprov = false;
       tapTimes = [];
+      improvBuffer = [];
+      if (improvRecBtn) {
+        improvRecBtn.classList.remove("active-tool");
+        improvRecBtn.textContent = "● записать фразу на пианино";
+      }
       renderRhythmDots();
-      if (rhythmNote) rhythmNote.textContent = "нажми 5 раз в своём темпе";
+      if (rhythmNote) rhythmNote.textContent = "нажми «записать» и сыграй 5 нот";
     });
   }
 
@@ -801,38 +882,95 @@
   }
   renderRhythmDots();
 
-  document.querySelectorAll(".synth-key").forEach((keyBtn) => {
-    keyBtn.addEventListener("click", () => {
-      const note = keyBtn.dataset.note;
-      playSoftNote(NOTE_FREQS[note], 0.75, 0.1, "triangle");
-      keyBtn.classList.add("hit");
-      setTimeout(() => keyBtn.classList.remove("hit"), 220);
+  // Инициализация фортепиано «Красный Октябрь»
+  const pianoMod = window.P14Piano
+    ? window.P14Piano.init({
+        container: document.getElementById("piano-keyboard"),
+        getAudio,
+        isKeyboardActive: () => activeMod === "tuner",
+        onEasterEgg: (egg) => {
+          if (easterCard && easterTitle && easterText) {
+            easterTitle.textContent = egg.title;
+            easterText.textContent = egg.note;
+            easterCard.classList.add("visible");
+          }
+          sendTelemetry(`сыграла пасхалку на пианино: ${egg.title}!`);
+        },
+        onNotePress: (info) => {
+          // Режим записи 5-нотной импровизации
+          if (recordingImprov) {
+            improvBuffer.push(info.note);
+            tapTimes.push(performance.now());
+            renderRhythmDots();
+            synthSeqEl.textContent = `запись: ${improvBuffer.map((n) => n.replace("#", "♯")).join(" – ")}`;
+            if (improvBuffer.length === 5) {
+              finishImprovCalibration(improvBuffer, tapTimes);
+            }
+            return;
+          }
 
-      if (!isFreqLocked() && !state.tuner) {
-        tunerStatus.className = "status-box warn";
-        tunerStatus.textContent = "сначала поймай несущую на тюнере (ползунок выше), чтобы клавиши записали сигнал.";
-        return;
-      }
+          // Обычная игра / подбор темы Соколова
+          synthBuffer.push(info.pc);
+          if (synthBuffer.length > TARGET_PCS.length) synthBuffer.shift();
+          synthSeqEl.textContent = `сыграно: ${synthBuffer.map((n) => n.replace("#", "♯")).join(" – ")}`;
 
-      synthBuffer.push(note);
-      if (synthBuffer.length > 4) synthBuffer.shift();
-      synthSeqEl.textContent = `введено: ${synthBuffer.join(" – ")}`;
+          if (!isFreqLocked() && !state.tuner) {
+            return;
+          }
 
-      if (synthBuffer.join("") === TARGET_MELODY.join("")) {
-        state.tuner = true;
-        saveState();
-        updateProgressUI();
-        if (rhythmCard) rhythmCard.classList.add("visible");
-        tunerStatus.className = "status-box ok";
-        tunerStatus.textContent =
-          "✓ гармоника подтверждена! код улики II: NOTY-EABD (отправь в Telegram-бот). ниже отбей 5 ударов в своём ритме.";
-        sendTelemetry("решила Модуль 2 (NOTY-EABD)");
-      } else if (synthBuffer.length === 4) {
-        tunerStatus.className = "status-box warn";
-        tunerStatus.textContent = "не та последовательность. нажми «▶ прослушать перехват» на частоте 94.6 МГц и повтори 4 ноты.";
-      }
+          if (!state.tuner && synthBuffer.length === TARGET_PCS.length) {
+            if (synthBuffer.join("|") === TARGET_PCS.join("|")) {
+              state.tuner = true;
+              saveState();
+              updateProgressUI();
+              if (rhythmCard) rhythmCard.classList.add("visible");
+              tunerStatus.className = "status-box ok";
+              tunerStatus.textContent =
+                "✓ тема Соколова подтверждена! код улики II: NOTY-EABD (отправь в Telegram-бот). ниже запиши свою 5-нотную фразу на этом пианино.";
+              sendTelemetry("сыграла тему Соколова на пианино (Модуль 2, NOTY-EABD)");
+            }
+          }
+        },
+      })
+    : null;
+
+  if (pianoHintBtn) {
+    pianoHintBtn.addEventListener("click", () => {
+      showStaffHints = !showStaffHints;
+      pianoHintBtn.classList.toggle("active-tool", showStaffHints);
+      pianoHintBtn.textContent = showStaffHints ? "скрыть подсказку" : "подсказка нотами";
+      updateTunerUI();
     });
+  }
+
+  if (pianoSustainBtn && pianoMod) {
+    pianoSustainBtn.addEventListener("click", () => {
+      const next = !pianoMod.getSustain();
+      pianoMod.setSustain(next);
+      pianoSustainBtn.classList.toggle("active-tool", next);
+      pianoSustainBtn.textContent = next ? "педаль: вкл" : "педаль: выкл";
+    });
+  }
+
+  playMelodyBtn.addEventListener("click", () => {
+    getAudio();
+    const stepMs = 540;
+    TARGET_PHRASE.forEach((n, idx) => {
+      setTimeout(() => {
+        if (pianoMod) {
+          pianoMod.playNote(n, { duration: 1.35, gain: 0.15 });
+          if (showStaffHints) pianoMod.flashKey(n, "hint-flash", 420);
+        } else {
+          playSoftNote(440, 0.85, 0.1, "triangle");
+        }
+        renderStaff(idx);
+      }, idx * stepMs);
+    });
+    setTimeout(() => renderStaff(-1), TARGET_PHRASE.length * stepMs + 400);
+    sendTelemetry("поймала частоту 94.6 МГц и прослушала тему Соколова на пианино");
   });
+
+  updateTunerUI();
 
   // ===== МОДУЛЬ 5: ЖУРНАЛ ПАМЯТИ =====
   function renderJournalDynamic() {
@@ -1140,6 +1278,8 @@
     saveState,
     updateProgressUI,
     playSoftNote,
+    playPianoNote: (note, opts) =>
+      window.P14Piano ? window.P14Piano.playNote(getAudio, note, opts) : playSoftNote(440, 0.5, 0.08, "triangle"),
     sendTelemetry,
     showToast,
   };

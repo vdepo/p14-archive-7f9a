@@ -22,8 +22,40 @@
       return `живые паузы (${r.map((x) => x.toFixed(2)).join(" / ")})`;
     }
 
+    function playSequence(notes, intervals, sterile) {
+      const totalMs = 1900;
+      let t = 0;
+      notes.forEach((n, idx) => {
+        const delay = t;
+        setTimeout(() => {
+          if (api.playPianoNote) {
+            api.playPianoNote(n, {
+              duration: sterile ? 0.35 : 0.95,
+              gain: 0.14,
+              sustain: !sterile,
+              detuneCents: sterile ? 0 : 2,
+            });
+          } else {
+            api.playSoftNote(440, 0.4, 0.08, "triangle");
+          }
+        }, delay);
+        if (idx < intervals.length) {
+          t += intervals[idx] * totalMs;
+        }
+      });
+    }
+
     function renderCards() {
       compareGrid.textContent = "";
+      const copyData = window.P14Piano
+        ? window.P14Piano.buildCopyVersion(api.state.improvNotes)
+        : { real: ["A4", "C5", "E5", "D5", "B4"], copy: ["A4", "C5", "E5", "E5", "B4"], origNote: "D5", alteredNote: "E5" };
+      const realIntervals = Array.isArray(api.state.rhythm) && api.state.rhythm.length === 4
+        ? api.state.rhythm
+        : [0.22, 0.31, 0.19, 0.28];
+      const sterileIntervals = [0.25, 0.25, 0.25, 0.25];
+      const fmtNotes = (arr) => arr.map((n) => n.replace("#", "♯")).join(" – ");
+
       const items = [
         {
           id: "windows",
@@ -34,10 +66,11 @@
         },
         {
           id: "melody",
-          title: "2. Акустический след и ритм",
-          real: `твоя сессия: ${formatRhythmDiff()}, живые паузы и пробы клавиш`,
-          copy: "сессия Дубля 02: только идеальные E–A–B–D без единой ошибки и ровный метроном 0.25 / 0.25 / 0.25 / 0.25",
+          title: "2. Акустический след и импровизация",
+          real: `твоя фраза: ${fmtNotes(copyData.real)} • ${formatRhythmDiff()}`,
+          copy: `фраза Дубля 02: ${fmtNotes(copyData.copy)} • ровный метроном 0.25 / 0.25 / 0.25 / 0.25 (выправил 4-ю ноту и стёр живые паузы)`,
           isDiff: true,
+          hasAudio: true,
         },
         {
           id: "clock",
@@ -49,8 +82,9 @@
       ];
 
       items.forEach((item) => {
-        const card = document.createElement("button");
-        card.type = "button";
+        const card = document.createElement("div");
+        card.setAttribute("role", "button");
+        card.setAttribute("tabindex", "0");
         card.className = "mirror-card" + (api.state.mirror && item.isDiff ? " solved" : "");
         card.dataset.diffId = item.id;
 
@@ -67,7 +101,34 @@
         r2.textContent = item.copy;
 
         card.append(h, r1, r2);
-        card.addEventListener("click", () => {
+
+        if (item.hasAudio) {
+          const audioRow = document.createElement("div");
+          audioRow.className = "mirror-audio-row";
+
+          const btnReal = document.createElement("button");
+          btnReal.type = "button";
+          btnReal.className = "btn btn-teal";
+          btnReal.textContent = "▶ твоя живая запись";
+          btnReal.addEventListener("click", (e) => {
+            e.stopPropagation();
+            playSequence(copyData.real, realIntervals, false);
+          });
+
+          const btnCopy = document.createElement("button");
+          btnCopy.type = "button";
+          btnCopy.className = "btn";
+          btnCopy.textContent = "▶ запись «Дубля 02»";
+          btnCopy.addEventListener("click", (e) => {
+            e.stopPropagation();
+            playSequence(copyData.copy, sterileIntervals, true);
+          });
+
+          audioRow.append(btnReal, btnCopy);
+          card.appendChild(audioRow);
+        }
+
+        const selectCard = () => {
           if (item.isDiff) {
             api.state.mirror = true;
             api.saveState();
@@ -79,8 +140,13 @@
               statusBox.textContent =
                 "✓ расхождение зафиксировано и перенесено на Доску нитей! открыта скрытая записка Соколова (код: IMP-89).";
             }
-            api.playSoftNote(329.63, 1.0, 0.08, "sine");
-            setTimeout(() => api.playSoftNote(440.0, 1.4, 0.08, "sine"), 200);
+            if (api.playPianoNote) {
+              api.playPianoNote("A4", { duration: 1.2, gain: 0.13 });
+              setTimeout(() => api.playPianoNote("E5", { duration: 1.5, gain: 0.13 }), 200);
+            } else {
+              api.playSoftNote(329.63, 1.0, 0.08, "sine");
+              setTimeout(() => api.playSoftNote(440.0, 1.4, 0.08, "sine"), 200);
+            }
             api.sendTelemetry("нашла расхождение на Чужом рабочем столе (копия не умеет импровизировать, IMP-89)");
           } else {
             if (statusBox) {
@@ -88,6 +154,14 @@
               statusBox.textContent =
                 "здесь копия повторила тебя один в один. ищи строчку, где «Дубль 02» стал слишком идеальным.";
             }
+          }
+        };
+
+        card.addEventListener("click", selectCard);
+        card.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            selectCard();
           }
         });
         compareGrid.appendChild(card);

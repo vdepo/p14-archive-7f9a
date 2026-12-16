@@ -1182,3 +1182,243 @@ body::before {
   font-size: 14px;
   color: var(--text-main);
 }
+
+/* ===== ПИАНИНО «КРАСНЫЙ ОКТЯБРЬ» И НОТНЫЙ СТАН ===== */
+.staff-sheet {
+  display: none;
+  margin-top: 14px;
+  padding: 12px 14px 10px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #efe7d3 0%, #e4d8bd 100%);
+  border: 1px solid rgba(216, 155, 72, 0.45);
+  color: #241e16;
+  box-shadow: inset 0 0 24px rgba(102, 74, 34, 0.14);
+}
+.staff-sheet.visible {
+  display: block;
+}
+.staff-sheet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: #5b4a33;
+  margin-bottom: 4px;
+}
+.staff-svg {
+  width: 100%;
+  max-width: 520px;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+.staff-line {
+  stroke: rgba(36, 30, 22, 0.55);
+  stroke-width: 1.1;
+}
+.staff-bar-thick {
+  stroke: rgba(36, 30, 22, 0.85);
+  stroke-width: 3;
+}
+.staff-clef {
+  font-size: 58px;
+  fill: #241e16;
+  font-family: Georgia, "Times New Roman", serif;
+}
+.staff-note-head {
+  fill: #241e16;
+  transition: fill 0.15s ease;
+}
+.staff-stem {
+  stroke: #241e16;
+  stroke-width: 1.7;
+  transition: stroke 0.15s ease;
+}
+.staff-accidental {
+  font-size: 18px;
+  fill: #241e16;
+  font-weight: 700;
+}
+.staff-letter {
+  font-family: var(--mono);
+  font-size: 11px;
+  fill: #6c4d24;
+  font-weight: 600;
+}
+.staff-note.active .staff-note-head {
+  fill: #c05824;
+}
+.staff-note.active .staff-stem {
+  stroke: #c05824;
+}
+.staff-note.active .staff-accidental {
+  fill: #c05824;
+}
+
+.piano-keyboard {
+  position: relative;
+  width: 100%;
+  height: 168px;
+  margin-top: 10px;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  border-radius: 10px;
+  padding: 6px 6px 8px;
+  background: linear-gradient(180deg, #1b1713 0%, #100d0b 100%);
+  border: 1px solid rgba(216, 155, 72, 0.24);
+  box-shadow: inset 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+.piano-whites {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 3px;
+  height: 100%;
+}
+.piano-blacks {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  right: 6px;
+  height: 60%;
+  pointer-events: none;
+}
+.piano-key {
+  font-family: var(--mono);
+  cursor: pointer;
+  transition: transform 0.06s ease, background 0.12s ease, box-shadow 0.12s ease;
+}
+.piano-key.white {
+  position: relative;
+  height: 100%;
+  border: 1px solid rgba(40, 32, 22, 0.45);
+  border-radius: 0 0 7px 7px;
+  background: linear-gradient(180deg, #f4efe3 0%, #e7dec8 86%, #d4c6a8 100%);
+  color: #3a3023;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  padding-bottom: 8px;
+  gap: 2px;
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.08);
+}
+.piano-key.white:hover {
+  background: linear-gradient(180deg, #faf6ec 0%, #efe6d2 100%);
+}
+.piano-key.white.pressed,
+.piano-key.white.hit {
+  transform: translateY(2px);
+  background: linear-gradient(180deg, #f5d8a1 0%, #dfae63 100%);
+  box-shadow: 0 0 14px rgba(216, 155, 72, 0.45);
+}
+.piano-key.white.hint-flash {
+  background: linear-gradient(180deg, #a7e4dd 0%, #5ea8a0 100%);
+}
+.piano-key.black {
+  position: absolute;
+  top: 0;
+  width: 6.4%;
+  height: 100%;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  z-index: 3;
+  border: 1px solid #090807;
+  border-radius: 0 0 5px 5px;
+  background: linear-gradient(180deg, #2b2723 0%, #141210 78%, #221f1c 100%);
+  color: rgba(234, 227, 210, 0.72);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 6px;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.piano-key.black.pressed,
+.piano-key.black.hit {
+  transform: translateX(-50%) translateY(2px);
+  background: linear-gradient(180deg, #b87e34 0%, #7d5119 100%);
+  color: #fff;
+  box-shadow: 0 0 14px rgba(216, 155, 72, 0.55);
+}
+.piano-key.black.hint-flash {
+  background: linear-gradient(180deg, #4b968e 0%, #2b615b 100%);
+  color: #fff;
+}
+.pk-label {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.piano-key.black .pk-label {
+  font-size: 9px;
+}
+.pk-kbd {
+  font-size: 9px;
+  opacity: 0.42;
+}
+
+.easter-card {
+  display: none;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(216, 155, 72, 0.12);
+  border: 1px solid rgba(216, 155, 72, 0.45);
+  color: #f3e4c6;
+  animation: fadeIn 0.25s ease;
+}
+.easter-card.visible {
+  display: block;
+}
+.easter-head {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: #f0c27b;
+  margin-bottom: 4px;
+}
+.easter-text {
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.rhythm-dots span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  height: 30px;
+  padding: 0 6px;
+  border-radius: 8px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.rhythm-dots span.hit {
+  color: #0e1417;
+  font-weight: 700;
+}
+
+.mirror-audio-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+@media (max-width: 600px) {
+  .piano-keyboard {
+    height: 142px;
+  }
+  .pk-kbd {
+    display: none;
+  }
+  .pk-label {
+    font-size: 10px;
+  }
+  .piano-key.black .pk-label {
+    font-size: 8px;
+  }
+}

@@ -20,6 +20,12 @@
     let playhead = -1;
     let playAnim = null;
 
+    function getPlayerNotes() {
+      const n = api.state.improvNotes;
+      if (Array.isArray(n) && n.length === 5) return n;
+      return ["A4", "C5", "E5", "D5", "B4"];
+    }
+
     function getPlayerRhythmNormalized() {
       const r = api.state.rhythm;
       if (Array.isArray(r) && r.length === 4) return r;
@@ -77,9 +83,10 @@
       ctx.stroke();
 
       // Подписи дорожек
+      const pNotes = getPlayerNotes();
       ctx.font = '11px "SF Mono", monospace';
       ctx.fillStyle = "#8bc9c1";
-      ctx.fillText("КАТУШКА A // ТВОЙ РИТМ (КАЛИБРОВКА)", 24, 24);
+      ctx.fillText(`КАТУШКА A // ТВОЯ ФРАЗА (${pNotes.map((n) => n.replace("#", "♯")).join(" – ")})`, 24, 24);
       ctx.fillStyle = aligned ? "#9be6dc" : "#e5b268";
       ctx.fillText(
         aligned ? "КАТУШКА B // ДУБЛЬ 02 (+12:00) — СОВПАДЕНИЕ 100%" : "КАТУШКА B // НЕИЗВЕСТНАЯ ЛЕНТА",
@@ -99,8 +106,8 @@
         ctx.fillStyle = active ? "#ffffff" : "#5ea8a0";
         ctx.fillRect(x - 3, track1Y - (active ? 22 : 16), 6, active ? 44 : 32);
         ctx.font = '10px "SF Mono", monospace';
-        ctx.fillStyle = "rgba(234,227,210,0.55)";
-        ctx.fillText(String(idx + 1), x - 3, track1Y + 28);
+        ctx.fillStyle = "rgba(234,227,210,0.72)";
+        ctx.fillText((pNotes[idx] || String(idx + 1)).replace("#", "♯"), x - 8, track1Y + 28);
       });
 
       // Импульсы дорожки B
@@ -176,13 +183,28 @@
 
       const totalMs = 2400;
       const start = performance.now();
+      const pNotes = getPlayerNotes();
 
-      basePts.forEach((p) => {
-        setTimeout(() => api.playSoftNote(329.63, 0.22, 0.07, "triangle"), Math.max(0, p * totalMs));
+      basePts.forEach((p, idx) => {
+        setTimeout(() => {
+          if (api.playPianoNote) {
+            api.playPianoNote(pNotes[idx] || "A4", { duration: 0.75, gain: 0.13, sustain: false });
+          } else {
+            api.playSoftNote(329.63, 0.22, 0.07, "triangle");
+          }
+        }, Math.max(0, p * totalMs));
       });
-      dubPts.forEach((p) => {
+      dubPts.forEach((p, idx) => {
         if (p < 0 || p > 1.05) return;
-        setTimeout(() => api.playSoftNote(aligned ? 493.88 : 277.18, 0.22, 0.06, "sine"), Math.max(0, p * totalMs));
+        setTimeout(() => {
+          if (api.playPianoNote) {
+            // Пока катушки не совпали — плёнка тянет строй (detune зависит от speed)
+            const detune = aligned ? 0 : Math.round((speed - 1.0) * 320);
+            api.playPianoNote(pNotes[idx] || "A4", { duration: 0.65, gain: 0.09, sustain: false, detuneCents: detune });
+          } else {
+            api.playSoftNote(aligned ? 493.88 : 277.18, 0.22, 0.06, "sine");
+          }
+        }, Math.max(0, p * totalMs));
       });
 
       function step(now) {

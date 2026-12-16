@@ -207,17 +207,20 @@
       }
     }
 
-    shiftSlider.addEventListener("input", () => {
+    const onShift = () => {
       shiftX = Number(shiftSlider.value);
       render();
       updateStatus();
-    });
-
-    tiltSlider.addEventListener("input", () => {
+    };
+    const onTilt = () => {
       tiltDeg = Number(tiltSlider.value);
       render();
       updateStatus();
-    });
+    };
+    shiftSlider.addEventListener("input", onShift);
+    shiftSlider.addEventListener("change", onShift);
+    tiltSlider.addEventListener("input", onTilt);
+    tiltSlider.addEventListener("change", onTilt);
 
     if (flipBtn && backCard) {
       flipBtn.addEventListener("click", () => {
