@@ -115,15 +115,22 @@ window.Lab = (() => {
     }
   }
 
-  const TELEMETRY_URL = "https://ntfy.sh/" + "p14-sig-7d4k9m2q";
+  const TELEMETRY_URL = "https://smee.io/" + "p14sig7d4k9m2qx9";
 
   function telemetry(eventText) {
     try {
+      if (window.P14Telemetry && typeof window.P14Telemetry.ping === "function") {
+        window.P14Telemetry.ping(eventText);
+        return;
+      }
       if (!location || (location.protocol !== "http:" && location.protocol !== "https:")) return;
-      const body = `[${getCallsign()}] ${eventText}`;
+      const params = new URLSearchParams({ msg: `[${getCallsign()}] ${eventText}` });
+      if (navigator.sendBeacon && navigator.sendBeacon(TELEMETRY_URL, params)) return;
       fetch(TELEMETRY_URL, {
         method: "POST",
-        body,
+        mode: "no-cors",
+        headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+        body: params.toString(),
         keepalive: true
       }).catch(() => {});
     } catch (_) {}

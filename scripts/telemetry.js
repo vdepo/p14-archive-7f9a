@@ -1,8 +1,8 @@
-/* Телеметрия Поста №14 — лёгкие сигналы ведущему через ntfy.sh */
+/* Телеметрия Поста №14 — лёгкие сигналы ведущему через smee.io (Safari-safe) */
 (function () {
   "use strict";
 
-  const TOPIC_URL = "https://ntfy.sh/" + "p14-sig-7d4k9m2q";
+  const RELAY_URL = "https://smee.io/" + "p14sig7d4k9m2qx9";
 
   function getCallsign() {
     try {
@@ -18,6 +18,27 @@
     }
   }
 
+  function sendRaw(msg) {
+    try {
+      if (!location || (location.protocol !== "http:" && location.protocol !== "https:")) return;
+      const text = String(msg || "").trim();
+      if (!text) return;
+      const params = new URLSearchParams({ msg: text });
+      if (navigator.sendBeacon) {
+        try {
+          if (navigator.sendBeacon(RELAY_URL, params)) return;
+        } catch (_) {}
+      }
+      fetch(RELAY_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+        body: params.toString(),
+        keepalive: true,
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
   function ping(eventText, onceKey) {
     try {
       if (!location || (location.protocol !== "http:" && location.protocol !== "https:")) return;
@@ -26,16 +47,11 @@
         if (sessionStorage.getItem(k) === "1") return;
         sessionStorage.setItem(k, "1");
       }
-      const body = `[${getCallsign()}] ${eventText}`;
-      fetch(TOPIC_URL, {
-        method: "POST",
-        body,
-        keepalive: true,
-      }).catch(() => {});
+      sendRaw(`[${getCallsign()}] ${eventText}`);
     } catch (_) {}
   }
 
-  window.P14Telemetry = { ping };
+  window.P14Telemetry = { ping, sendRaw };
 
   const page = (location.pathname.split("/").pop() || "index.html").replace(/\.html$/i, "");
   const pageNames = {

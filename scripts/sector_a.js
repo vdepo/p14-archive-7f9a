@@ -665,7 +665,7 @@
     }
   }
 
-  const WINDOWS_SIGNAL_URL = "https://ntfy.sh/" + "p14-sig-7d4k9m2q";
+  const WINDOWS_SIGNAL_URL = "https://smee.io/" + "p14sig7d4k9m2qx9";
   const WINDOWS_SIGNAL_KEY = "p14_win3_sig_sent";
 
   function sendWindowsSignal() {
@@ -673,9 +673,17 @@
       if (!location || (location.protocol !== "http:" && location.protocol !== "https:")) return;
       if (localStorage.getItem(WINDOWS_SIGNAL_KEY) === "1") return;
       localStorage.setItem(WINDOWS_SIGNAL_KEY, "1");
+      if (window.P14Telemetry && typeof window.P14Telemetry.sendRaw === "function") {
+        window.P14Telemetry.sendRaw("windows_3");
+        return;
+      }
+      const params = new URLSearchParams({ msg: "windows_3" });
+      if (navigator.sendBeacon && navigator.sendBeacon(WINDOWS_SIGNAL_URL, params)) return;
       fetch(WINDOWS_SIGNAL_URL, {
         method: "POST",
-        body: "windows_3",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+        body: params.toString(),
         keepalive: true,
       }).catch(() => {});
     } catch (_) {}
