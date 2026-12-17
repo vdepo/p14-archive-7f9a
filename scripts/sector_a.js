@@ -315,6 +315,7 @@
     if (!state.visitedMods.includes(modName)) {
       state.visitedMods.push(modName);
     }
+    if (window.P14Telemetry) window.P14Telemetry.ping(`Сектор А → модуль: ${modName}`, `sa_mod_${modName}`);
     if (modName === "negative" && negativeMod) negativeMod.render();
     if (modName === "reels" && reelsMod) reelsMod.render();
     if (modName === "mirror" && mirrorMod) mirrorMod.render();
@@ -715,6 +716,7 @@
       galleryStatus.textContent =
         "✓ улика I зафиксирована (KADR-011). зажги 3 окна ниже для калибровки маяка, затем переходи в «02. Тюнер частот» (94.6 МГц) и отправь KADR-011 в Telegram-бот!";
       playSoftNote(523.25, 0.9, 0.08);
+      if (window.P14Telemetry) window.P14Telemetry.ping("Сектор А: прошла Реставратор (KADR-011)", "sa_kadr");
     } else {
       galleryStatus.className = "status-box warn";
       galleryStatus.textContent = "код не совпадает. включи УФ-фонарик или инфракрасный фильтр и посмотри на башню.";
@@ -995,6 +997,7 @@
             tunerStatus.className = "status-box ok";
             tunerStatus.textContent = "✓ тема Соколова подтверждена! Код: " + THEME_CODE +
               " (можно передать боту). Ниже оставь свою фразу из пяти нот.";
+            if (window.P14Telemetry) window.P14Telemetry.ping("Сектор А: сыграла тему Соколова (NOTY-14)", "sa_noty");
           }
         },
       })
@@ -1141,6 +1144,7 @@
       journalStatus.textContent =
         "✓ хронология восстановлена! код улики: MIRROR-12 — отправь его в Telegram-бот и загляни в «06. Чужой стол».";
       playSoftNote(440, 1.1, 0.09);
+      if (window.P14Telemetry) window.P14Telemetry.ping("Сектор А: собрала Журнал (MIRROR-12)", "sa_journal");
     } else {
       journalStatus.className = "status-box warn";
       journalStatus.textContent = "порядок ещё перепутан. выстрой события от 1989 года к сегодняшнему дню.";
@@ -1165,6 +1169,7 @@
       updateProgressUI();
       boardStatus.className = "status-box ok";
       boardStatus.textContent = "✓ Комната Соколова открыта! переходим к финальному экспонату...";
+      if (window.P14Telemetry) window.P14Telemetry.ping("Сектор А: ввела ОТКРЫТЬ → Комната Соколова", "sa_unlock");
       setTimeout(() => openModule("final"), 850);
     } else {
       boardStatus.className = "status-box warn";
@@ -1258,6 +1263,7 @@
       state.liveConfirmed = false;
       saveState();
       renderEnding();
+      if (window.P14Telemetry) window.P14Telemetry.ping(`Сектор А: выбрала финал ${state.ending}`);
       if (state.ending !== "LIVE") playFinale();
     });
   });

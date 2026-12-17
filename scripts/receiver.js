@@ -282,11 +282,13 @@
         save();
         renderAll();
         renderSolved();
+        if (window.P14Telemetry) window.P14Telemetry.ping("Часть III: прошла маршрут (6/6) — Радиорубка открыта!");
         if (epilogueCard) {
           epilogueCard.focus({ preventScroll: true });
           epilogueCard.scrollIntoView({ block: "nearest" });
         }
       } else {
+        if (window.P14Telemetry) window.P14Telemetry.ping(`Часть III: проверка маршрута — совпало ${matches}/6`);
         if (statusEl) {
           statusEl.className = "rcv-status warn";
           statusEl.textContent =
